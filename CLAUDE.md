@@ -35,12 +35,13 @@ other artifacts.
 
 Don't add dependencies outside this list without asking first. Dev tooling
 that supports the stack is fine: `tsx` (server dev), ESLint + `typescript-eslint`,
-`@vitejs/plugin-react`, `jsdom`, `@types/*`.
+`@vitejs/plugin-react`, `jsdom`, `@types/*`, `better-sqlite3` (the driver behind
+Prisma's SQLite adapter, used directly only by the test DB helper).
 
 ## Folder layout
 
 > Workspaces are scaffolded (packages `@trd/shared`, `@trd/server`, `@trd/web`).
-> Not yet created: `routes/`, `junit/`, `db/`, `prisma/`, web `pages/`/`components/`/`api/`,
+> Not yet created: `routes/`, `junit/`, repositories, web `pages/`/`components/`/`api/`,
 > Cucumber `step_definitions/`/`support/`/`fixtures/`, CI and Docker files.
 
 ```
@@ -50,8 +51,11 @@ packages/
     src/app.ts       buildApp() factory (used by server entry AND tests)
     src/routes/      one file per resource (runs, tests, health)
     src/junit/       pure JUnit parser: string -> ParsedReport (no DB/HTTP)
-    src/db/          Prisma client + repository functions
-    prisma/          schema.prisma, migrations/
+    src/db/          createDb() Prisma client factory + repository functions
+    src/generated/   generated Prisma client (gitignored, never edit)
+    src/test/        test helpers, e.g. createTestDb()
+    prisma/          schema.prisma, migrations/ (committed)
+    prisma7.config.ts  Prisma CLI config (schema path, DATABASE_URL)
   web/
     src/pages/       one component per route (see spec "UI routes")
     src/components/  reusable UI pieces (charts, tables, status badges)
@@ -68,13 +72,14 @@ docker-compose.yml
 
 ## Commands
 
-> Everything below works today except `db:migrate` (added with Prisma),
-> `test:features` (added with the Cucumber setup) and `docker compose`.
+> Everything below works today except `test:features` (added with the
+> Cucumber setup) and `docker compose`.
 
 ```sh
-npm install                 # install all workspaces
-npm run db:migrate          # prisma migrate dev (server workspace)
-npm run dev                 # server (:3000) + web (:5173, proxies /api)
+npm install                 # install all workspaces (also generates the Prisma client)
+npm run db:migrate -- --name <change>   # after editing schema.prisma: new migration + apply
+npm run db:check            # fails if migrations and schema.prisma have drifted
+npm run dev                 # applies pending migrations, then server (:3000) + web (:5173, proxies /api)
 npm run build               # build shared, server, web
 npm run typecheck           # tsc --noEmit in every workspace
 npm run lint                # eslint
@@ -120,7 +125,23 @@ Run one feature: `npm run test:features -- features/upload_results.feature`.
 - Runs are append-only: no update or delete endpoints, no destructive migrations
   of stored history.
 - Test identity is `testKey = classname + "::" + name` (helper in `shared`).
-- Server tests use `buildApp()` + `app.inject()` against a fresh SQLite file
-  per test file; never touch the dev database.
+- Server tests use `buildApp()` + `app.inject()` and `createTestDb()`
+  (`src/test/db.ts`), which applies the committed migrations to a temp SQLite
+  file. Never touch the dev database (`packages/server/dev.db`).
+
+### Database (Prisma 7)
+- Prisma 7 runs through a driver adapter: always create clients with
+  `createDb()` (`src/db/client.ts`, which uses `@prisma/adapter-better-sqlite3`),
+  never with `new PrismaClient()` elsewhere.
+- Import model types from `../generated/prisma/client.js`, not `@prisma/client`.
+- Pin `prisma`, `@prisma/client` and the adapter to the same 7.x version. npm's
+  `latest` tag for `prisma` currently points at an 8.0 release candidate, so
+  don't `npm i prisma@latest`.
+- Schema changes always come with a migration (`npm run db:migrate -- --name ...`)
+  in the same commit. Never edit an applied migration; add a new one.
+- `DATABASE_URL` defaults to `file:./dev.db`, relative to `packages/server`.
+  Containers and CI set it explicitly.
+- Don't run `prisma init` in the repo: it also writes AI skill folders
+  (`.claude/`, `.agents/`, `.windsurf/`).
 - Frontend: semantic HTML and accessible names (Playwright and RTL select by
   role/label, not CSS classes). Use `data-testid` only as a last resort.

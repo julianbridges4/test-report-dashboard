@@ -69,8 +69,14 @@ report stores a `sha256`, so duplicates can be flagged later.
 
 ## 3. Data model (Prisma + SQLite)
 
+The real schema is `packages/server/prisma/schema.prisma`, and its migrations are
+in `packages/server/prisma/migrations/`. The block below summarizes it. If the two
+differ, the schema file wins and this section must be updated.
+
 `TestStatus` is stored as a `String` column. It is typed in TypeScript as
 `'passed' | 'failed' | 'error' | 'skipped'` (exported from `packages/shared`).
+All relations use the default `onDelete: Restrict`, so a run that has stored
+results cannot be deleted. This enforces append-only history in the database itself.
 
 ```prisma
 model Run {
@@ -99,6 +105,7 @@ model RawReport {           // one per uploaded file; kept apart so run lists st
   sizeBytes   Int
   sha256      String
   xml         String              // full original document, byte-for-byte (UTF-8)
+  suites      Suite[]
   @@index([runId])
   @@index([sha256])
 }
@@ -108,6 +115,7 @@ model Suite {
   runId      String
   run        Run        @relation(fields: [runId], references: [id])
   reportId   String                // which RawReport it came from
+  report     RawReport  @relation(fields: [reportId], references: [id])
   name       String
   timestamp  DateTime?
   hostname   String?
@@ -119,6 +127,7 @@ model Suite {
   durationMs Int
   testCases  TestCase[]
   @@index([runId])
+  @@index([reportId])
 }
 
 model TestCase {
