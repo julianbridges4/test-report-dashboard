@@ -33,11 +33,15 @@ other artifacts.
 | Feature tests | Cucumber.js (Gherkin) + Playwright |
 | Delivery | Docker Compose, GitHub Actions CI |
 
-Don't add dependencies outside this list without asking first.
+Don't add dependencies outside this list without asking first. Dev tooling
+that supports the stack is fine: `tsx` (server dev), ESLint + `typescript-eslint`,
+`@vitejs/plugin-react`, `jsdom`, `@types/*`.
 
 ## Folder layout
 
-> Planned. Only `CLAUDE.md`, `docs/ai/` and `features/*.feature` exist so far.
+> Workspaces are scaffolded (packages `@trd/shared`, `@trd/server`, `@trd/web`).
+> Not yet created: `routes/`, `junit/`, `db/`, `prisma/`, web `pages/`/`components/`/`api/`,
+> Cucumber `step_definitions/`/`support/`/`fixtures/`, CI and Docker files.
 
 ```
 packages/
@@ -64,7 +68,8 @@ docker-compose.yml
 
 ## Commands
 
-> Intended root scripts. They become real when the workspaces are scaffolded.
+> Everything below works today except `db:migrate` (added with Prisma),
+> `test:features` (added with the Cucumber setup) and `docker compose`.
 
 ```sh
 npm install                 # install all workspaces
@@ -97,6 +102,13 @@ Run one feature: `npm run test:features -- features/upload_results.feature`.
   syntax, no `rm -rf`; use Node scripts or cross-platform tools).
 
 ### Code
+- Unit and component tests sit next to the code as `*.test.ts(x)`.
+- `@trd/shared` is consumed from source in dev, typecheck and tests (its
+  `"source"` export condition, plus a Vite alias), so it needs no build step there.
+  Production builds use its compiled `dist/`. The root `build` script builds
+  shared first.
+- Server imports use `.js` extensions (NodeNext ESM). Web uses Bundler
+  resolution, so it does not.
 - Shared request/response types live in `packages/shared`; server and web both
   import them. Never duplicate an API type in the web package.
 - The JUnit parser is a pure function with no I/O, so it is unit-tested in
