@@ -1,0 +1,285 @@
+# Test Report Dashboard: Specification
+
+Status: draft v1 (before scaffolding). This is the source of truth for agents
+working in this repo; see [`CLAUDE.md`](../../CLAUDE.md) for stack and
+conventions. Acceptance criteria are in [`features/`](../../features/).
+
+## 1. Requirements
+
+| ID | Requirement |
+|---|---|
+| R1 | Users can upload one or more JUnit XML files; each upload creates a run. |
+| R2 | Results are shown in a visual, navigable, intuitive web frontend. |
+| R3 | A backend REST API gives access to all result data. |
+| R4 | The full history of every upload is stored, including the original raw XML. |
+| R5 | Users can follow a single test across runs (history, pass rate, flakiness). |
+| R6 | The project has unit-level (Vitest) and feature-level (Cucumber + Playwright) automated tests. |
+
+### Out of scope
+- Authentication and authorization (single anonymous user).
+- Live streaming of results while a test run is in progress.
+- Screenshots, logs and other artifacts. `<system-out>` / `<system-err>` and
+  `<properties>` are **not** extracted into fields; they remain available in the
+  stored raw XML.
+- Editing or deleting runs (history is append-only).
+
+## 2. JUnit XML input rules
+
+The parser (`packages/server/src/junit/`) is a pure function:
+`parseJUnit(xml: string): ParsedReport`, which throws typed errors.
+
+- **Root element:** `<testsuites>` (with 0..n `<testsuite>` children) or a single
+  `<testsuite>`. Anything else is not JUnit.
+- **Nested suites:** `<testsuite>` inside `<testsuite>` is flattened. The inner
+  suite's name becomes `Outer / Inner`.
+- **Test cases:** `<testcase name classname time>`. A missing `classname` falls
+  back to the enclosing suite name.
+- **Status** (first match wins):
+  1. `<error>` child: `error`
+  2. `<failure>` child: `failed`
+  3. `<skipped>` child: `skipped`
+  4. otherwise: `passed`
+- **Failure details:** from the `<failure>`/`<error>` element we take
+  `message` attr → `failureMessage`, `type` attr → `failureType`, and text
+  content (stack trace) → `failureDetails`.
+- **Time:** the `time` attribute is in seconds (decimal). It is converted to
+  integer ms with `Math.round(s * 1000)`. Missing or invalid values give 0.
+- **Counts** (tests/failures/errors/skipped) are **recomputed from test cases**;
+  attribute counts in the XML are ignored.
+- **Suite timestamp:** the `timestamp` attr, if present and parseable, normalized
+  to ISO-8601 UTC. The run's `sourceTimestamp` is the earliest suite timestamp.
+- **Encoding:** UTF-8. A BOM is tolerated.
+- A report with zero test cases is valid (it produces a run with 0 tests).
+
+### Upload validation
+
+| Condition | HTTP | `error.code` |
+|---|---|---|
+| No file in request | 400 | `NO_FILES` |
+| File is not well-formed XML | 400 | `MALFORMED_XML` |
+| Well-formed XML but not JUnit | 422 | `NOT_JUNIT` |
+| A single file > 10 MB | 413 | `FILE_TOO_LARGE` |
+| More than 20 files in one request | 400 | `TOO_MANY_FILES` |
+
+If any file in a multi-file upload is invalid, the **whole upload is rejected**
+and nothing is stored. The error message names the offending filename.
+
+Re-uploading identical content is allowed and creates a new run. Each raw
+report stores a `sha256`, so duplicates can be flagged later.
+
+## 3. Data model (Prisma + SQLite)
+
+`TestStatus` is stored as a `String` column. It is typed in TypeScript as
+`'passed' | 'failed' | 'error' | 'skipped'` (exported from `packages/shared`).
+
+```prisma
+model Run {
+  id              String      @id @default(cuid())
+  createdAt       DateTime    @default(now())   // upload time
+  label           String?                       // optional user label, e.g. "nightly #42"
+  sourceTimestamp DateTime?                     // earliest suite timestamp in the XML
+  tests           Int
+  passed          Int
+  failed          Int
+  errors          Int
+  skipped         Int
+  durationMs      Int                           // sum of suite durations
+  reports         RawReport[]
+  suites          Suite[]
+  testCases       TestCase[]
+  @@index([createdAt])
+}
+
+model RawReport {           // one per uploaded file; kept apart so run lists stay light
+  id          String   @id @default(cuid())
+  runId       String
+  run         Run      @relation(fields: [runId], references: [id])
+  filename    String
+  contentType String
+  sizeBytes   Int
+  sha256      String
+  xml         String              // full original document, byte-for-byte (UTF-8)
+  @@index([runId])
+  @@index([sha256])
+}
+
+model Suite {
+  id         String     @id @default(cuid())
+  runId      String
+  run        Run        @relation(fields: [runId], references: [id])
+  reportId   String                // which RawReport it came from
+  name       String
+  timestamp  DateTime?
+  hostname   String?
+  tests      Int
+  passed     Int
+  failed     Int
+  errors     Int
+  skipped    Int
+  durationMs Int
+  testCases  TestCase[]
+  @@index([runId])
+}
+
+model TestCase {
+  id             String  @id @default(cuid())
+  runId          String                      // denormalized for per-run queries
+  run            Run     @relation(fields: [runId], references: [id])
+  suiteId        String
+  suite          Suite   @relation(fields: [suiteId], references: [id])
+  name           String
+  classname      String
+  testKey        String                      // `${classname}::${name}`
+  status         String                      // TestStatus
+  durationMs     Int
+  failureMessage String?
+  failureType    String?
+  failureDetails String?
+  @@index([runId, status])
+  @@index([testKey])
+  @@index([suiteId])
+}
+```
+
+The upload is written in **one transaction** (run, reports, suites, test cases).
+
+## 4. API
+
+Base path `/api`. JSON in and out unless noted. Errors:
+`{ "error": { "code": string, "message": string } }`.
+Unknown IDs return `404 { code: "NOT_FOUND" }`. Invalid query params return
+`400 { code: "VALIDATION_ERROR" }`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/runs` | Upload 1..n JUnit files as one run |
+| GET | `/api/runs` | Run history (paginated, newest first) |
+| GET | `/api/runs/:runId` | Run detail with suite summaries |
+| GET | `/api/runs/:runId/tests` | Test cases in a run (filterable, paginated) |
+| GET | `/api/runs/:runId/raw` | Raw reports of a run |
+| GET | `/api/tests/history` | One test's results across runs |
+| GET | `/api/health` | Liveness |
+| GET | `/api/openapi.json` | OpenAPI 3 document (generated by @fastify/swagger) |
+
+### POST `/api/runs`
+`multipart/form-data`: one or more parts named `files`, plus an optional text
+field `label` (max 200 chars).
+→ `201` with a `RunSummary` and a `Location: /api/runs/:id` header.
+
+```ts
+type Totals = { tests: number; passed: number; failed: number; errors: number; skipped: number };
+
+type RunSummary = Totals & {
+  id: string;
+  createdAt: string;            // ISO
+  label: string | null;
+  sourceTimestamp: string | null;
+  durationMs: number;
+  passRate: number;             // passed / (tests - skipped), 0..1; 1 when denominator is 0
+  reportCount: number;
+};
+```
+
+### GET `/api/runs?limit=20&offset=0`
+`limit` 1..100 (default 20), `offset` ≥ 0.
+→ `{ items: RunSummary[], total: number, limit: number, offset: number }`, ordered
+by `createdAt` desc. The trend chart uses this endpoint.
+
+### GET `/api/runs/:runId`
+→ `RunSummary & { suites: SuiteSummary[], reports: RawReportMeta[] }`
+
+```ts
+type SuiteSummary = Totals & { id: string; name: string; timestamp: string | null; hostname: string | null; durationMs: number };
+type RawReportMeta = { id: string; filename: string; sizeBytes: number; sha256: string };
+```
+
+### GET `/api/runs/:runId/tests`
+Query: `status` (comma list of TestStatus), `suiteId`, `q` (case-insensitive
+substring of name or classname), `limit` 1..500 (default 100), `offset`.
+Default order: status severity (error, failed, skipped, passed), then suite
+name, then test name.
+→ `{ items: TestCaseDto[], total, limit, offset }`
+
+```ts
+type TestCaseDto = {
+  id: string; suiteId: string; suiteName: string;
+  name: string; classname: string; testKey: string;
+  status: TestStatus; durationMs: number;
+  failureMessage: string | null; failureType: string | null; failureDetails: string | null;
+};
+```
+
+### GET `/api/runs/:runId/raw`
+- Without params: `{ items: RawReportMeta[] }`.
+- `?reportId=…`: the original XML as `application/xml; charset=utf-8`, with
+  `Content-Disposition: attachment; filename="<original>"`. The bytes are identical
+  to the upload.
+
+### GET `/api/tests/history?testKey=…&limit=50`
+→
+```ts
+type TestHistory = {
+  testKey: string; name: string; classname: string;
+  entries: Array<{                      // newest first
+    runId: string; runCreatedAt: string; runLabel: string | null;
+    testCaseId: string; status: TestStatus; durationMs: number; failureMessage: string | null;
+  }>;
+  stats: {
+    runsSeen: number;                   // runs containing this test
+    passRate: number;                   // passed / (runsSeen - skipped)
+    lastFailure: { runId: string; at: string } | null;   // failed or error
+    flaky: boolean;                     // see below
+  };
+};
+```
+**Flaky:** within the most recent 10 entries, the status switched between
+passing (`passed`) and failing (`failed`/`error`) at least twice. `skipped`
+entries are ignored.
+Runs where the test is absent produce no entry. An unknown `testKey` returns 404.
+
+### GET `/api/health`
+→ `{ status: "ok" }`
+
+## 5. UI routes
+
+| Route | Page | Contents |
+|---|---|---|
+| `/` | Run history | Pass/fail trend chart (stacked bars per run, last 30). Table: label/id, uploaded at, totals, pass-rate badge, duration. Pagination. Empty state links to Upload. |
+| `/upload` | Upload | Drag and drop or file picker (multiple `.xml`), optional label, submit. Per-file errors shown inline. On success, navigates to `/runs/:id`. |
+| `/runs/:id` | Run detail | Summary tiles (total/passed/failed/errors/skipped/duration), status donut, a "Failures" section listing failed/error tests first, a suites table, raw XML download links. |
+| `/runs/:id/tests` | Test explorer | Filter by status (chips), suite (select) and name search, all synced to the URL query. Rows expand to show the failure message and stack trace. Each test links to its history. |
+| `/tests/history?testKey=` | Test history | Name/classname, stats (pass rate, runs seen, last failure, flaky badge), status strip (one cell per run, oldest→newest), duration line chart, entry table linking back to each run. |
+
+Global layout: top nav with "Runs" and "Upload". Breadcrumbs on detail pages.
+Status colours are consistent everywhere, and status is never shown by colour
+alone (icon + text label).
+
+## 6. Acceptance mapping
+
+| Req | Feature file(s) | Unit tests (planned) |
+|---|---|---|
+| R1 | `upload_results.feature`, `results_api.feature` | parser, upload route |
+| R2 | `browse_run_history.feature`, `inspect_failures.feature`, `test_history.feature` | page/component tests (RTL) |
+| R3 | `results_api.feature` | route tests via `app.inject()` |
+| R4 | `browse_run_history.feature`, `results_api.feature` (raw XML round-trip) | repository tests |
+| R5 | `test_history.feature`, `results_api.feature` | history/flaky calculation |
+| R6 | all of `features/`, CI workflow | n/a |
+
+## 7. Fixtures (to be created with the step definitions)
+
+`features/fixtures/`:
+- `all_passing.xml`: 1 suite, 5 passed.
+- `mixed_results.xml`: 2 suites (`CheckoutTests`, `LoginTests`), 10 tests: 6 passed, 2 failed, 1 error, 1 skipped.
+  It includes these tests:
+  - error: `CheckoutTests::charges saved card`
+  - failed: `CheckoutTests::applies discount code`, with message `expected total 90 but was 100` and a stack that mentions `CheckoutTests.java`
+  - failed: `LoginTests::rejects expired session`
+  - skipped: `LoginTests::supports SSO`
+  - The suites' classnames equal their suite names.
+- `second_module.xml`: 1 suite (`SearchTests`), 3 tests: 2 passed, 1 failed.
+- `nested_suites.xml`: `<testsuite>` nested 2 levels.
+- `single_testsuite_root.xml`: root is `<testsuite>`.
+- `malformed.xml`: truncated XML.
+- `not_junit.xml`: well-formed XML with a different root (`<project>`).
+- `not_xml.txt`: plain text.
+- `flaky_run_{1..4}.xml`: suite `LoginTests` in all four files. `LoginTests::rejects expired session` goes passed, failed, passed, failed. `LoginTests::accepts valid credentials` always passes.
