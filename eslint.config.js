@@ -14,7 +14,9 @@ const noSkippedOrFocusedTests = ['describe', 'it', 'test'].flatMap((object) =>
 );
 
 export default defineConfig(
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**'] },
+  {
+    ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', 'packages/server/src/generated/**'],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   {

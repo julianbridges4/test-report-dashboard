@@ -1,0 +1,95 @@
+// Data model: see docs/ai/spec.md section 3.
+// History is append-only: relations use the default onDelete (Restrict) and
+// the API exposes no update/delete.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// One upload (1..n JUnit files).
+model Run {
+  id              String      @id @default(cuid())
+  createdAt       DateTime    @default(now())
+  label           String?
+  /// Earliest suite timestamp found in the XML.
+  sourceTimestamp DateTime?
+  tests           Int
+  passed          Int
+  failed          Int
+  errors          Int
+  skipped         Int
+  durationMs      Int
+  reports         RawReport[]
+  suites          Suite[]
+  testCases       TestCase[]
+
+  @@index([createdAt])
+}
+
+/// One uploaded file, stored byte-for-byte. Kept apart from Run so run lists stay light.
+model RawReport {
+  id          String  @id @default(cuid())
+  runId       String
+  run         Run     @relation(fields: [runId], references: [id])
+  filename    String
+  contentType String
+  sizeBytes   Int
+  sha256      String
+  xml         String
+  suites      Suite[]
+
+  @@index([runId])
+  @@index([sha256])
+}
+
+model Suite {
+  id         String     @id @default(cuid())
+  runId      String
+  run        Run        @relation(fields: [runId], references: [id])
+  reportId   String
+  report     RawReport  @relation(fields: [reportId], references: [id])
+  /// Nested suites are flattened: "Outer / Inner".
+  name       String
+  timestamp  DateTime?
+  hostname   String?
+  tests      Int
+  passed     Int
+  failed     Int
+  errors     Int
+  skipped    Int
+  durationMs Int
+  testCases  TestCase[]
+
+  @@index([runId])
+  @@index([reportId])
+}
+
+model TestCase {
+  id             String  @id @default(cuid())
+  /// Denormalized from Suite for per-run queries.
+  runId          String
+  run            Run     @relation(fields: [runId], references: [id])
+  suiteId        String
+  suite          Suite   @relation(fields: [suiteId], references: [id])
+  name           String
+  classname      String
+  /// `${classname}::${name}`, see testKey() in @trd/shared.
+  testKey        String
+  /// TestStatus from @trd/shared: passed | failed | error | skipped.
+  status         String
+  durationMs     Int
+  failureMessage String?
+  failureType    String?
+  failureDetails String?
+
+  @@index([runId, status])
+  @@index([testKey])
+  @@index([suiteId])
+}
