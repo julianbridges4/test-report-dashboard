@@ -1,0 +1,28 @@
+# Full app: `docker compose up --build`, then open http://localhost:8080
+# The API is reachable through the same port at http://localhost:8080/api
+# (OpenAPI document: /api/openapi.json). Data persists in the "trd-data" volume;
+# `docker compose down -v` deletes it.
+services:
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      DATABASE_URL: file:/data/trd.db
+    volumes:
+      - trd-data:/data
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  trd-data:

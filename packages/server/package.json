@@ -23,12 +23,12 @@
     "@prisma/client": "^7.10.1",
     "@trd/shared": "^0.0.0",
     "fast-xml-parser": "^5.12.1",
-    "fastify": "^5.12.10"
+    "fastify": "^5.12.10",
+    "prisma": "^7.10.1"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "better-sqlite3": "^12.11.1",
-    "prisma": "^7.10.1",
     "tsx": "^4.23.16"
   }
 }

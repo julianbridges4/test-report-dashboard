@@ -1,0 +1,16 @@
+# Keep the build context small and free of local state.
+.git
+.github
+**/node_modules
+**/dist
+**/*.db
+**/*.db-journal
+packages/server/src/generated
+features
+reports
+test-results
+playwright-report
+docs
+*.md
+.env
+.env.*

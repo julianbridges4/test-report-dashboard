@@ -41,7 +41,6 @@ Prisma's SQLite adapter, used directly only by the test DB helper).
 ## Folder layout
 
 > Workspaces are scaffolded (packages `@trd/shared`, `@trd/server`, `@trd/web`).
-> Not yet created: Docker files.
 
 ```
 packages/
@@ -78,12 +77,12 @@ cucumber.mjs         Cucumber config (support code, report to reports/cucumber-r
 docs/ai/             spec.md and other AI context
 .github/workflows/   ci.yml: two parallel jobs on push to main and on PRs: checks (db:check,
                      typecheck, lint, npm test, build) and features (test:features; report uploaded)
-docker-compose.yml
+docker-compose.yml   two services: api (Fastify + SQLite in the trd-data volume) and web (nginx, port 8080)
+Dockerfile           multi-stage; targets "api" and "web" (docker/nginx.conf: SPA fallback + /api proxy)
 ```
 
 ## Commands
 
-> Everything below works today except `docker compose`.
 
 ```sh
 npm install                 # install all workspaces (also generates the Prisma client)
@@ -95,7 +94,8 @@ npm run typecheck           # tsc --noEmit in every workspace
 npm run lint                # eslint
 npm test                    # Vitest unit + component tests, all workspaces
 npm run test:features       # Cucumber + Playwright; builds the web app, starts it and the API on a temp DB
-docker compose up --build   # full app at http://localhost:8080
+docker compose up --build   # full app at http://localhost:8080 (API at /api; WEB_PORT=... to change)
+docker compose down -v      # stop and delete the stored runs (the trd-data volume)
 ```
 
 Run a single workspace: `npm test -w packages/server`.
@@ -154,6 +154,8 @@ A failed `@ui` scenario attaches a screenshot to `reports/cucumber-report.html`.
   `createDb()` (`src/db/client.ts`, which uses `@prisma/adapter-better-sqlite3`),
   never with `new PrismaClient()` elsewhere.
 - Import model types from `../generated/prisma/client.js`, not `@prisma/client`.
+- `prisma` (the CLI) is a runtime dependency of the server, not a dev one: the
+  api container runs `prisma migrate deploy` on start.
 - Pin `prisma`, `@prisma/client` and the adapter to the same 7.x version. npm's
   `latest` tag for `prisma` currently points at an 8.0 release candidate, so
   don't `npm i prisma@latest`.
