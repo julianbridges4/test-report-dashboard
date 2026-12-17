@@ -41,7 +41,7 @@ Prisma's SQLite adapter, used directly only by the test DB helper).
 ## Folder layout
 
 > Workspaces are scaffolded (packages `@trd/shared`, `@trd/server`, `@trd/web`).
-> Not yet created: CI and Docker files.
+> Not yet created: Docker files.
 
 ```
 packages/
@@ -76,7 +76,8 @@ features/
   fixtures/          sample JUnit XML files used by scenarios (listed in spec section 7)
 cucumber.mjs         Cucumber config (support code, report to reports/cucumber-report.html)
 docs/ai/             spec.md and other AI context
-.github/workflows/   ci.yml
+.github/workflows/   ci.yml: two parallel jobs on push to main and on PRs: checks (db:check,
+                     typecheck, lint, npm test, build) and features (test:features; report uploaded)
 docker-compose.yml
 ```
 
@@ -98,6 +99,9 @@ docker compose up --build   # full app at http://localhost:8080
 ```
 
 Run a single workspace: `npm test -w packages/server`.
+CI (`.github/workflows/ci.yml`) runs these same scripts, so a change that passes
+them locally should pass CI. Add a new check as an npm script first, then call it
+from the workflow.
 Run one feature: `npm run test:features -- features/upload_results.feature`
 (or one scenario: `features/upload_results.feature:11`). The feature tests need
 Playwright's Chromium once per machine: `npx playwright install chromium`.
