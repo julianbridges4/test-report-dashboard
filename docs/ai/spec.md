@@ -1,6 +1,6 @@
 # Test Report Dashboard: Specification
 
-Status: draft v1 (before scaffolding). This is the source of truth for agents
+Status: v1, implemented. This is the source of truth for agents
 working in this repo; see [`CLAUDE.md`](../../CLAUDE.md) for stack and
 conventions. Acceptance criteria are in [`features/`](../../features/).
 
@@ -370,14 +370,17 @@ own selected steps (`prefers-color-scheme`).
 
 ## 6. Acceptance mapping
 
-| Req | Feature file(s) | Unit tests (planned) |
+| Req | Feature file(s) | Unit tests (Vitest) |
 |---|---|---|
-| R1 | `upload_results.feature`, `results_api.feature` | parser, upload route |
-| R2 | `browse_run_history.feature`, `inspect_failures.feature`, `test_history.feature` | page/component tests (RTL) |
-| R3 | `results_api.feature` | route tests via `app.inject()` |
-| R4 | `browse_run_history.feature`, `results_api.feature` (raw XML round-trip) | repository tests |
-| R5 | `test_history.feature`, `results_api.feature` | history/flaky calculation |
+| R1 | `upload_results.feature`, `results_api.feature` | `junit/parse.test.ts`, `runs/prepare.test.ts`, `routes/runs.test.ts`; web `UploadPage.test.tsx` |
+| R2 | `browse_run_history.feature`, `inspect_failures.feature`, `test_history.feature` | web `pages/*.test.tsx`, `App.test.tsx`, `components/components.test.tsx`, `lib/format.test.ts` |
+| R3 | `results_api.feature` | `routes/runs.read.test.ts`, `routes/tests.test.ts`, `app.test.ts`, `http/openapi.test.ts`; web `api/client.test.ts` |
+| R4 | `browse_run_history.feature`, `results_api.feature` (raw XML round-trip) | `db/schema.test.ts`, `routes/runs.test.ts` (byte-for-byte), `routes/runs.read.test.ts` (raw download) |
+| R5 | `test_history.feature`, `results_api.feature` | `tests/stats.test.ts`, `routes/tests.test.ts`; web `TestHistoryPage.test.tsx` |
 | R6 | all of `features/`, CI workflow | n/a |
+
+Server paths are under `packages/server/src/`, web paths under `packages/web/src/`.
+[`TESTING.md`](../../TESTING.md) describes what each test file covers.
 
 ## 7. Fixtures
 
