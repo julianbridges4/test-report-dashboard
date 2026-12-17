@@ -13,7 +13,8 @@ documented REST API.
 ![Run history with a chart of failing tests per run and a table of runs](docs/screenshots/run-history.png)
 
 **Run detail:** totals, a status breakdown, the failures first, then suites and
-the original XML files.
+the original XML files. Files that an earlier run already holds are flagged
+with a link to that run.
 
 ![Run detail page with stat tiles, a status bar, failures, suites and raw reports](docs/screenshots/run-detail.png)
 
