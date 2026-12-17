@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="shop" tests="10" failures="2" errors="1" skipped="1" time="4.2">
+  <testsuite name="CheckoutTests" tests="5" failures="1" errors="1" skipped="0" time="2.6" timestamp="2026-12-02T10:00:00Z" hostname="ci-02">
+    <testcase name="adds item" classname="CheckoutTests" time="0.31"/>
+    <testcase name="removes item" classname="CheckoutTests" time="0.27"/>
+    <testcase name="calculates tax" classname="CheckoutTests" time="0.4"/>
+    <testcase name="applies discount code" classname="CheckoutTests" time="0.52">
+      <failure message="expected total 90 but was 100" type="java.lang.AssertionError"><![CDATA[java.lang.AssertionError: expected total 90 but was 100
+    at org.junit.Assert.fail(Assert.java:89)
+    at com.shop.CheckoutTests.appliesDiscountCode(CheckoutTests.java:42)]]></failure>
+    </testcase>
+    <testcase name="charges saved card" classname="CheckoutTests" time="1.1">
+      <error message="NullPointerException: card is null" type="java.lang.NullPointerException"><![CDATA[java.lang.NullPointerException: card is null
+    at com.shop.Card.charge(Card.java:7)
+    at com.shop.CheckoutTests.chargesSavedCard(CheckoutTests.java:58)]]></error>
+    </testcase>
+  </testsuite>
+  <testsuite name="LoginTests" tests="5" failures="1" errors="0" skipped="1" time="1.6" timestamp="2026-12-02T10:00:03Z" hostname="ci-02">
+    <testcase name="accepts valid credentials" classname="LoginTests" time="0.21"/>
+    <testcase name="rejects expired session" classname="LoginTests" time="0.44">
+      <failure message="expected 401 but was 200" type="java.lang.AssertionError"><![CDATA[java.lang.AssertionError: expected 401 but was 200
+    at com.shop.LoginTests.rejectsExpiredSession(LoginTests.java:31)]]></failure>
+    </testcase>
+    <testcase name="supports SSO" classname="LoginTests"><skipped message="SSO provider not configured"/></testcase>
+    <testcase name="logs out" classname="LoginTests" time="0.3"/>
+    <testcase name="locks account after 3 attempts" classname="LoginTests" time="0.65"/>
+  </testsuite>
+</testsuites>

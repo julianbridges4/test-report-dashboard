@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Outer">
+    <testsuite name="Inner" time="0.4">
+      <testcase name="works when nested" classname="Inner" time="0.2"/>
+      <testcase name="still works when nested" classname="Inner" time="0.2"/>
+    </testsuite>
+  </testsuite>
+</testsuites>

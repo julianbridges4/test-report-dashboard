@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="LoginTests" timestamp="2026-12-02T08:00:00Z">
+  <testcase name="accepts valid credentials" classname="LoginTests" time="0.2"/>
+  <testcase name="rejects expired session" classname="LoginTests" time="0.2"><failure message="session still valid after expiry" type="java.lang.AssertionError">java.lang.AssertionError: session still valid after expiry</failure></testcase>
+</testsuite>

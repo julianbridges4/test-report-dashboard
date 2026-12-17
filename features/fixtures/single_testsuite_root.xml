@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ProfileTests" tests="2" time="0.5">
+  <testcase name="shows profile" classname="ProfileTests" time="0.2"/>
+  <testcase name="edits profile" classname="ProfileTests" time="0.3"/>
+</testsuite>

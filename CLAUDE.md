@@ -41,8 +41,7 @@ Prisma's SQLite adapter, used directly only by the test DB helper).
 ## Folder layout
 
 > Workspaces are scaffolded (packages `@trd/shared`, `@trd/server`, `@trd/web`).
-> Not yet created:
-> Cucumber `step_definitions/`/`support/`/`fixtures/`, CI and Docker files.
+> Not yet created: CI and Docker files.
 
 ```
 packages/
@@ -71,9 +70,11 @@ packages/
     src/styles.css   design tokens (light + dark) and all styles
 features/
   *.feature          Gherkin acceptance specs (@ui / @api)
-  step_definitions/  Cucumber steps (TypeScript)
-  support/           World, hooks (start app on a temp SQLite DB, Playwright browser)
-  fixtures/          sample JUnit XML files used by scenarios
+  step_definitions/  Cucumber steps (TypeScript), one file per area (upload, runs, failures, history, api)
+  support/           env.ts (starts API + built web app + Chromium once), world.ts (per-scenario state),
+                     hooks.ts (empty DB per scenario, browser per @ui scenario), ui.ts (role-based locators)
+  fixtures/          sample JUnit XML files used by scenarios (listed in spec section 7)
+cucumber.mjs         Cucumber config (support code, report to reports/cucumber-report.html)
 docs/ai/             spec.md and other AI context
 .github/workflows/   ci.yml
 docker-compose.yml
@@ -81,8 +82,7 @@ docker-compose.yml
 
 ## Commands
 
-> Everything below works today except `test:features` (added with the
-> Cucumber setup) and `docker compose`.
+> Everything below works today except `docker compose`.
 
 ```sh
 npm install                 # install all workspaces (also generates the Prisma client)
@@ -93,12 +93,15 @@ npm run build               # build shared, server, web
 npm run typecheck           # tsc --noEmit in every workspace
 npm run lint                # eslint
 npm test                    # Vitest unit + component tests, all workspaces
-npm run test:features       # Cucumber + Playwright; starts the app on a temp DB
+npm run test:features       # Cucumber + Playwright; builds the web app, starts it and the API on a temp DB
 docker compose up --build   # full app at http://localhost:8080
 ```
 
 Run a single workspace: `npm test -w packages/server`.
-Run one feature: `npm run test:features -- features/upload_results.feature`.
+Run one feature: `npm run test:features -- features/upload_results.feature`
+(or one scenario: `features/upload_results.feature:11`). The feature tests need
+Playwright's Chromium once per machine: `npx playwright install chromium`.
+A failed `@ui` scenario attaches a screenshot to `reports/cucumber-report.html`.
 
 ## Conventions
 
@@ -158,6 +161,12 @@ Run one feature: `npm run test:features -- features/upload_results.feature`.
   (`.claude/`, `.agents/`, `.windsurf/`).
 - Frontend: semantic HTML and accessible names (Playwright and RTL select by
   role/label, not CSS classes). Use `data-testid` only as a last resort.
+- Feature steps: one Gherkin phrase, one step definition; reuse an existing
+  phrase before adding a new one (`npm run test:features -- --dry-run` lists
+  undefined or ambiguous steps). Steps find UI by role, label or accessible name
+  (helpers in `features/support/ui.ts`) and read text without `aria-hidden`
+  icons. Given steps seed data through the API, not the browser. Wait with
+  Playwright's auto-retrying `expect`, never with fixed sleeps.
 - Page tests render the whole app with `renderApp(url)` and mock the API module
   with `vi.mock('../api/client', ...)`, keeping the real `ApiRequestError`.
   Never mock `fetch` in page tests; `api/client.test.ts` covers the client.

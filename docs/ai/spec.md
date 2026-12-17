@@ -379,9 +379,10 @@ own selected steps (`prefers-color-scheme`).
 | R5 | `test_history.feature`, `results_api.feature` | history/flaky calculation |
 | R6 | all of `features/`, CI workflow | n/a |
 
-## 7. Fixtures (to be created with the step definitions)
+## 7. Fixtures
 
-`features/fixtures/`:
+`features/fixtures/` (the feature tests upload these; `nested_suites.xml` gives
+the suite name `Outer / Inner`):
 - `all_passing.xml`: 1 suite, 5 passed.
 - `mixed_results.xml`: 2 suites (`CheckoutTests`, `LoginTests`), 10 tests: 6 passed, 2 failed, 1 error, 1 skipped.
   It includes these tests:
