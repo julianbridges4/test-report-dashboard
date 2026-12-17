@@ -30,7 +30,12 @@ The parser (`packages/server/src/junit/`) is a pure function:
 `JUnitParseError` with `code` `MALFORMED_XML` or `NOT_JUNIT`. Its `message`
 leaves out the file name (`not well-formed XML: ... (line N)`,
 `not a JUnit report: root element is <x>, ...`), so the upload route can add it
-(`results.xml is not well-formed XML: ...`).
+(`results.xml is not well-formed XML: ...`). One message is rewritten: when a
+file ends with several tags still open, fast-xml-parser prints its internal tag
+list and always says line 1, so the parser says
+`Unclosed tags 'testsuites', 'testsuite', 'testcase': the file ends before they are closed.`
+with no line number. One unclosed tag keeps the library's message and the line
+the tag opens on (`Unclosed tag 'testsuite'. (line 4)`).
 
 - **Root element:** exactly one root, either `<testsuites>` (with 0..n
   `<testsuite>` children) or a single `<testsuite>`. Any other root gives

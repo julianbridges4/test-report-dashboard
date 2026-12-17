@@ -49,10 +49,10 @@ Feature: Upload JUnit results
     And no run has been stored
 
     Examples:
-      | file           | message                        |
-      | malformed.xml  | is not well-formed XML         |
-      | not_junit.xml  | is not a JUnit report          |
-      | not_xml.txt    | is not well-formed XML         |
+      | file          | message                                                                                                            |
+      | malformed.xml | is not well-formed XML: Unclosed tags 'testsuites', 'testsuite', 'testcase': the file ends before they are closed. |
+      | not_junit.xml | is not a JUnit report                                                                                              |
+      | not_xml.txt   | is not well-formed XML                                                                                             |
 
   Scenario: Reject the whole upload when one of several files is invalid
     When I select the files "mixed_results.xml" and "malformed.xml"

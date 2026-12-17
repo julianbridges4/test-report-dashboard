@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { JUnitParseError, parseJUnit } from './index.js';
+import { describeXmlError } from './parse.js';
 
 /** Runs parseJUnit and returns the JUnitParseError it throws. */
 function parseError(xml: string): JUnitParseError {
@@ -278,6 +279,33 @@ describe('parseJUnit', () => {
     it('reports the line of a syntax error', () => {
       const error = parseError('<testsuites>\n  <testsuite name="S">\n  <testcase name="a">\n</testsuites>');
       expect(error.message).toMatch(/line \d+/);
+    });
+
+    it('names a single unclosed tag and the line it opens on', () => {
+      const error = parseError('<?xml version="1.0"?>\n\n\n<testsuite name="S">\n');
+      expect(error.message).toBe("not well-formed XML: Unclosed tag 'testsuite'. (line 4)");
+    });
+
+    it('names every unclosed tag when a file is cut off, without a misleading line number', () => {
+      // The features/fixtures/malformed.xml case: the file ends inside a <testcase> start tag.
+      const truncated = '<?xml version="1.0"?>\n<testsuites>\n  <testsuite name="Broken">\n    <testcase name="never closed"\n';
+      const error = parseError(truncated);
+      expect(error.code).toBe('MALFORMED_XML');
+      expect(error.message).toBe(
+        "not well-formed XML: Unclosed tags 'testsuites', 'testsuite', 'testcase': the file ends before they are closed.",
+      );
+    });
+
+    it('keeps the validator message when it is not a list of unclosed tags', () => {
+      expect(describeXmlError({ code: 'InvalidXml', msg: 'Start tag expected.', line: 1 })).toBe(
+        'Start tag expected. (line 1)',
+      );
+      expect(describeXmlError({ code: 'InvalidXml', msg: "Invalid '[1, 2]' found.", line: 1 })).toBe(
+        "Invalid '[1, 2]' found. (line 1)",
+      );
+      expect(describeXmlError({ code: 'InvalidXml', msg: "Invalid '[not json' found.", line: 3 })).toBe(
+        "Invalid '[not json' found. (line 3)",
+      );
     });
 
     it('rejects well-formed XML with another root as NOT_JUNIT', () => {

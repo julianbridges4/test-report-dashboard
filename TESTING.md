@@ -4,7 +4,7 @@ The project has two levels of automated tests:
 
 | Level | Tool | What it proves | Count (Dec 2026) |
 |---|---|---|---|
-| Unit, route and component | Vitest (+ React Testing Library) | Each rule and each page behaves as specified, in isolation | 235 tests: shared 2, server 154, web 79 |
+| Unit, route and component | Vitest (+ React Testing Library) | Each rule and each page behaves as specified, in isolation | 238 tests: shared 2, server 157, web 79 |
 | Feature (acceptance) | Cucumber.js (Gherkin) + Playwright | The real API and the real built web app work together the way a user expects | 51 scenarios, 411 steps |
 
 Both levels run in CI on every push to `main` and on every pull request,

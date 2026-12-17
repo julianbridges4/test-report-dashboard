@@ -48,11 +48,33 @@ export function parseJUnit(xml: string): ParsedReport {
   };
 }
 
+type XmlValidationError = { code: string; msg: string; line: number };
+
+/**
+ * The validator's message with its line number. One case is rewritten: when
+ * the file ends with several tags still open, fast-xml-parser reports its
+ * internal tag list (`Invalid '["a", "b"]' found.`) and always says line 1, so
+ * we name the tags instead and leave the misleading line number out.
+ */
+export function describeXmlError({ code, msg, line }: XmlValidationError): string {
+  const unclosed = code === 'InvalidXml' ? /^Invalid '(\[.*\])' found\.$/s.exec(msg) : null;
+  if (unclosed?.[1]) {
+    try {
+      const tags: unknown = JSON.parse(unclosed[1]);
+      if (Array.isArray(tags) && tags.length > 0 && tags.every((t) => typeof t === 'string')) {
+        return `Unclosed tags ${tags.map((t) => `'${t}'`).join(', ')}: the file ends before they are closed.`;
+      }
+    } catch {
+      // not the tag list we expect: fall through to the original message
+    }
+  }
+  return `${msg} (line ${line})`;
+}
+
 function parseRoot(text: string): { name: string; node: XmlNode } {
   const validation = XMLValidator.validate(text);
   if (validation !== true) {
-    const { msg, line } = validation.err;
-    throw new JUnitParseError('MALFORMED_XML', `not well-formed XML: ${msg} (line ${line})`);
+    throw new JUnitParseError('MALFORMED_XML', `not well-formed XML: ${describeXmlError(validation.err)}`);
   }
 
   let doc: XmlNode;
