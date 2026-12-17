@@ -7,7 +7,8 @@ The project has two levels of automated tests:
 | Unit, route and component | Vitest (+ React Testing Library) | Each rule and each page behaves as specified, in isolation | 235 tests: shared 2, server 154, web 79 |
 | Feature (acceptance) | Cucumber.js (Gherkin) + Playwright | The real API and the real built web app work together the way a user expects | 51 scenarios, 411 steps |
 
-Both levels run in CI on every push to `main` and on every pull request.
+Both levels run in CI on every push to `main` and on every pull request,
+together with a smoke test of the Docker images.
 
 ## Running the tests
 
@@ -18,6 +19,7 @@ npm run test:features            # all Cucumber scenarios (about 20 s after the 
 npm run test:features -- features/upload_results.feature      # one feature
 npm run test:features -- features/upload_results.feature:11   # one scenario, by line
 npm run test:features -- --dry-run                            # list undefined or ambiguous steps
+npm run docker:smoke             # build and check the Docker images (needs Docker running)
 ```
 
 The feature tests need Playwright's Chromium once per machine:
@@ -138,24 +140,37 @@ test, and malformed, non-JUnit and non-XML files. Spec section 7 lists the
 exact contents each scenario relies on. Server unit tests use small inline XML
 strings instead, so each test shows the input it checks.
 
+## Docker smoke test
+
+`npm run docker:smoke` (`scripts/docker-smoke.mjs`) builds both images, starts
+the stack and checks it from outside, the way a user reaches it:
+
+1. `GET /api/health` answers `{"status":"ok"}` through nginx.
+2. `GET /` serves the web app, and `GET /runs` (a client-side route) serves the
+   same `index.html`.
+3. `POST /api/runs` with `all_passing.xml` stores a run with 5 passed tests.
+4. After `docker compose restart`, that run is still listed, so the data volume
+   works.
+
+It runs as its own Compose project (`trd-smoke`) on port 8089 (`SMOKE_PORT` to
+change it), so it never touches the stack or data from a normal
+`docker compose up`. It always removes its containers and volume at the end,
+and prints the container logs if a check fails.
+
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs two jobs in parallel:
+`.github/workflows/ci.yml` runs three jobs in parallel:
 
 - **checks:** `db:check`, `typecheck`, `lint`, `npm test`, `build`.
 - **features:** installs Chromium, runs `test:features`, and uploads `reports/`
   (with screenshots of any failed scenario) as a build artifact for 14 days.
+- **docker:** `docker:smoke`.
 
 CI calls the same npm scripts as a developer, so a change that passes locally
 should pass in CI.
 
 ## Not covered by automated tests
 
-- **The Docker images.** CI doesn't build or start them. They were checked by
-  hand: both containers start and the API reports healthy, the app and a deep
-  link (`/runs`) load through nginx, an upload through `/api` is stored, and the
-  run is still there after `docker compose restart`. Building the images in CI
-  would be a cheap next step.
 - **Visual appearance** (layout, colours, dark mode) has no screenshot tests.
   The status colours were checked once with a palette validator (spec section 5).
 - **Performance.** The upload storage timing in DESIGN.md was measured by hand,

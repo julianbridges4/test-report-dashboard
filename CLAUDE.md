@@ -75,8 +75,10 @@ features/
   fixtures/          sample JUnit XML files used by scenarios (listed in spec section 7)
 cucumber.mjs         Cucumber config (support code, report to reports/cucumber-report.html)
 docs/ai/             spec.md and other AI context
-.github/workflows/   ci.yml: two parallel jobs on push to main and on PRs: checks (db:check,
-                     typecheck, lint, npm test, build) and features (test:features; report uploaded)
+.github/workflows/   ci.yml: three parallel jobs on push to main and on PRs: checks (db:check,
+                     typecheck, lint, npm test, build), features (test:features; report uploaded)
+                     and docker (docker:smoke)
+scripts/             dev.mjs (runs server + web), docker-smoke.mjs (builds and checks the Compose stack)
 docker-compose.yml   two services: api (Fastify + SQLite in the trd-data volume) and web (nginx, port 8080)
 Dockerfile           multi-stage; targets "api" and "web" (docker/nginx.conf: SPA fallback + /api proxy)
 ```
@@ -96,6 +98,7 @@ npm test                    # Vitest unit + component tests, all workspaces
 npm run test:features       # Cucumber + Playwright; builds the web app, starts it and the API on a temp DB
 docker compose up --build   # full app at http://localhost:8080 (API at /api; WEB_PORT=... to change)
 docker compose down -v      # stop and delete the stored runs (the trd-data volume)
+npm run docker:smoke        # build the images, start them as project "trd-smoke" on :8089, check, tear down
 ```
 
 Run a single workspace: `npm test -w packages/server`.

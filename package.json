@@ -19,7 +19,8 @@
     "test": "npm run test --workspaces --if-present",
     "test:features": "node --conditions=source --import tsx ./node_modules/@cucumber/cucumber/bin/cucumber.js",
     "db:migrate": "npm run db:migrate -w @trd/server --",
-    "db:check": "npm run db:check -w @trd/server"
+    "db:check": "npm run db:check -w @trd/server",
+    "docker:smoke": "node scripts/docker-smoke.mjs"
   },
   "devDependencies": {
     "@cucumber/cucumber": "^13.3.0",
