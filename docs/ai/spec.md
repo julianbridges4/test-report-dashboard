@@ -26,29 +26,51 @@ conventions. Acceptance criteria are in [`features/`](../../features/).
 ## 2. JUnit XML input rules
 
 The parser (`packages/server/src/junit/`) is a pure function:
-`parseJUnit(xml: string): ParsedReport`, which throws typed errors.
+`parseJUnit(xml: string): ParsedReport`. It parses one file and throws
+`JUnitParseError` with `code` `MALFORMED_XML` or `NOT_JUNIT`. Its `message`
+leaves out the file name (`not well-formed XML: ... (line N)`,
+`not a JUnit report: root element is <x>, ...`), so the upload route can add it
+(`results.xml is not well-formed XML: ...`).
 
-- **Root element:** `<testsuites>` (with 0..n `<testsuite>` children) or a single
-  `<testsuite>`. Anything else is not JUnit.
-- **Nested suites:** `<testsuite>` inside `<testsuite>` is flattened. The inner
-  suite's name becomes `Outer / Inner`.
-- **Test cases:** `<testcase name classname time>`. A missing `classname` falls
-  back to the enclosing suite name.
+- **Root element:** exactly one root, either `<testsuites>` (with 0..n
+  `<testsuite>` children) or a single `<testsuite>`. Any other root gives
+  `NOT_JUNIT`. No root, several roots, or text outside the root gives
+  `MALFORMED_XML`.
+- **Nested suites:** `<testsuite>` inside `<testsuite>` is flattened depth-first,
+  and the inner suite's name becomes `Outer / Inner`. A suite is kept if it has
+  its own test cases or no child suites. Pure wrapper suites (child suites only)
+  disappear.
+- **Names:** a blank suite name becomes `(unnamed suite)` and a blank test name
+  becomes `(unnamed test)`. A missing or blank `classname` falls back to the
+  enclosing (flattened) suite name.
 - **Status** (first match wins):
   1. `<error>` child: `error`
   2. `<failure>` child: `failed`
   3. `<skipped>` child: `skipped`
   4. otherwise: `passed`
-- **Failure details:** from the `<failure>`/`<error>` element we take
-  `message` attr → `failureMessage`, `type` attr → `failureType`, and text
-  content (stack trace) → `failureDetails`.
+- **Failure details:** from the first `<error>` (or else `<failure>`) element we
+  take the `message` attr → `failureMessage`, the `type` attr → `failureType`,
+  and the text content including CDATA (the stack trace) → `failureDetails`.
+  Values are trimmed, and blank values become `null`. `<skipped message>` is
+  not stored.
 - **Time:** the `time` attribute is in seconds (decimal). It is converted to
-  integer ms with `Math.round(s * 1000)`. Missing or invalid values give 0.
-- **Counts** (tests/failures/errors/skipped) are **recomputed from test cases**;
-  attribute counts in the XML are ignored.
-- **Suite timestamp:** the `timestamp` attr, if present and parseable, normalized
-  to ISO-8601 UTC. The run's `sourceTimestamp` is the earliest suite timestamp.
-- **Encoding:** UTF-8. A BOM is tolerated.
+  integer ms with `Math.round(s * 1000)`. A missing, invalid or negative value
+  gives 0 for a test case.
+  - **Suite duration:** a leaf suite uses its own `time` if it is valid. A suite
+    with child suites, or a leaf with no valid `time`, uses the sum of its own
+    test cases, because a parent's `time` already includes its children.
+  - **Report duration:** the sum of the suite durations.
+- **Counts** (tests/passed/failed/errors/skipped) are **recomputed from test
+  cases**. Count attributes in the XML are ignored.
+- **Suite timestamp:** the `timestamp` attr must be ISO-8601 (`YYYY-MM-DDThh:mm...`).
+  A value without a zone is read as UTC. Anything else gives `null`. The report's
+  `sourceTimestamp` is the earliest suite timestamp.
+- **Hostname:** the suite's `hostname` attr, or `null`.
+- **Encoding:** the parser takes a string. The upload route decodes bytes as
+  UTF-8. A leading BOM is tolerated.
+- **Entities:** the standard XML entities are decoded. DOCTYPE entities that
+  refer to other entities are left unexpanded, which defuses "billion laughs"
+  documents (this is fast-xml-parser's own behaviour and is covered by a test).
 - A report with zero test cases is valid (it produces a run with 0 tests).
 
 ### Upload validation

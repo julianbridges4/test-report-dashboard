@@ -20,6 +20,7 @@
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@trd/shared": "^0.0.0",
+    "fast-xml-parser": "^5.12.1",
     "fastify": "^5.12.10"
   },
   "devDependencies": {

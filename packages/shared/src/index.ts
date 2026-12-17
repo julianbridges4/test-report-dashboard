@@ -4,6 +4,15 @@
 export const TEST_STATUSES = ['passed', 'failed', 'error', 'skipped'] as const;
 export type TestStatus = (typeof TEST_STATUSES)[number];
 
+/** Test counts by status. `tests` is the sum of the other four. */
+export type Totals = {
+  tests: number;
+  passed: number;
+  failed: number;
+  errors: number;
+  skipped: number;
+};
+
 /** Identity of a test across runs: `${classname}::${name}`. */
 export function testKey(classname: string, name: string): string {
   return `${classname}::${name}`;
