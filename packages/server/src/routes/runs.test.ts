@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createTestApp, type TestApp } from '../test/app.js';
+import { createTestApp, postRun, type TestApp, type UploadFile } from '../test/app.js';
 
 const MIXED = `<?xml version="1.0" encoding="UTF-8"?>
 <testsuites>
@@ -25,17 +25,8 @@ beforeEach(async () => {
 });
 afterEach(() => t.close());
 
-type Part = { name?: string; filename: string; content: string | Uint8Array; type?: string };
-
 /** POSTs a multipart form with the given files (field "files" by default) and text fields. */
-function upload(files: Part[], fields: Record<string, string> = {}) {
-  const form = new FormData();
-  for (const [name, value] of Object.entries(fields)) form.append(name, value);
-  for (const f of files) {
-    form.append(f.name ?? 'files', new Blob([f.content], { type: f.type ?? 'application/xml' }), f.filename);
-  }
-  return t.app.inject({ method: 'POST', url: '/api/runs', payload: form });
-}
+const upload = (files: UploadFile[], fields: Record<string, string> = {}) => postRun(t.app, files, fields);
 
 const storedRuns = () => t.db.run.count();
 
@@ -190,7 +181,7 @@ describe('POST /api/runs', () => {
     });
 
     it('rejects files sent in a field other than "files"', async () => {
-      const res = await upload([{ name: 'report', filename: 'a.xml', content: SEARCH }]);
+      const res = await upload([{ field: 'report', filename: 'a.xml', content: SEARCH }]);
       expect(res.statusCode).toBe(400);
       expect(res.json().error).toMatchObject({ code: 'VALIDATION_ERROR' });
       expect(res.json().error.message).toContain('"report"');

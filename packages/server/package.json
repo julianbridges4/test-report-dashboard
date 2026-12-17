@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.10",
+    "@fastify/swagger": "^9.10.0",
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@trd/shared": "^0.0.0",

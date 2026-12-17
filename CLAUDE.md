@@ -51,8 +51,9 @@ packages/
     src/app.ts       buildApp() factory (used by server entry AND tests)
     src/routes/      HTTP only: one plugin per resource (runs, tests, health)
     src/runs/        run logic: prepare.ts (pure: validate+parse+combine files),
-                     repository.ts (Prisma writes/reads), summary.ts (DTO mapping)
-    src/http/        error handler (one error shape) and shared JSON schemas
+                     repository.ts (writes), read.ts (queries), summary.ts (DTO mapping)
+    src/tests/       test history: history.ts (query), stats.ts (pure: pass rate, flaky)
+    src/http/        error handler, JSON schemas, OpenAPI (/api/openapi.json), limits
     src/errors.ts    AppError(statusCode, code, message): throw it for API errors
     src/junit/       pure JUnit parser: string -> ParsedReport (no DB/HTTP)
     src/db/          createDb() Prisma client factory + repository functions
@@ -123,7 +124,11 @@ Run one feature: `npm run test:features -- features/upload_results.feature`.
 - The JUnit parser is a pure function with no I/O, so it is unit-tested in
   isolation against fixture strings.
 - Every Fastify route declares JSON schemas for params, query, body and
-  responses; they also generate the OpenAPI document.
+  responses (in `src/http/schemas.ts`); they also generate the OpenAPI document.
+  A new route must show up in `src/http/openapi.test.ts`.
+- Raw SQL is fine when Prisma can't express a query (e.g. custom sort order), but
+  only through `Prisma.sql` tagged templates, so every value is a bound parameter.
+  Never build SQL by string concatenation.
 - Errors use one shape: `{ "error": { "code": string, "message": string } }`.
 - Durations are integer milliseconds. Timestamps are ISO-8601 UTC strings.
 - Runs are append-only: no update or delete endpoints, no destructive migrations

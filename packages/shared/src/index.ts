@@ -32,6 +32,67 @@ export type RunSummary = Totals & {
   reportCount: number;
 };
 
+/** A page of results with paging metadata. */
+export type Page<T> = { items: T[]; total: number; limit: number; offset: number };
+
+export type SuiteSummary = Totals & {
+  id: string;
+  name: string;
+  timestamp: string | null;
+  hostname: string | null;
+  durationMs: number;
+};
+
+/** Metadata of one uploaded file; GET /api/runs/:runId/raw?reportId= returns its XML. */
+export type RawReportMeta = { id: string; filename: string; sizeBytes: number; sha256: string };
+
+/** GET /api/runs/:runId */
+export type RunDetail = RunSummary & { suites: SuiteSummary[]; reports: RawReportMeta[] };
+
+/** One test case in a run (GET /api/runs/:runId/tests). */
+export type TestCaseDto = {
+  id: string;
+  suiteId: string;
+  suiteName: string;
+  name: string;
+  classname: string;
+  testKey: string;
+  status: TestStatus;
+  durationMs: number;
+  failureMessage: string | null;
+  failureType: string | null;
+  failureDetails: string | null;
+};
+
+export type TestHistoryEntry = {
+  runId: string;
+  runCreatedAt: string;
+  runLabel: string | null;
+  testCaseId: string;
+  status: TestStatus;
+  durationMs: number;
+  failureMessage: string | null;
+};
+
+/** GET /api/tests/history?testKey= */
+export type TestHistory = {
+  testKey: string;
+  name: string;
+  classname: string;
+  /** Newest first. */
+  entries: TestHistoryEntry[];
+  stats: {
+    /** Number of runs that contain this test. */
+    runsSeen: number;
+    /** passed / (entries - skipped) over all entries; null when the test never ran. */
+    passRate: number | null;
+    /** Most recent failed or error entry. */
+    lastFailure: { runId: string; at: string } | null;
+    /** Status flipped between passing and failing at least twice in the last 10 entries. */
+    flaky: boolean;
+  };
+};
+
 /** Error body returned by every API endpoint. */
 export type ApiError = { error: { code: string; message: string } };
 
