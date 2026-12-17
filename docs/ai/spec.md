@@ -78,16 +78,34 @@ leaves out the file name (`not well-formed XML: ... (line N)`,
 | Condition | HTTP | `error.code` |
 |---|---|---|
 | No file in request | 400 | `NO_FILES` |
-| File is not well-formed XML | 400 | `MALFORMED_XML` |
+| File is not well-formed XML, is empty, or is not valid UTF-8 | 400 | `MALFORMED_XML` |
 | Well-formed XML but not JUnit | 422 | `NOT_JUNIT` |
 | A single file > 10 MB | 413 | `FILE_TOO_LARGE` |
 | More than 20 files in one request | 400 | `TOO_MANY_FILES` |
+| `label` over 200 characters, or a file sent in a field other than `files` | 400 | `VALIDATION_ERROR` |
+| Request body is not `multipart/form-data` | 415 | `UNSUPPORTED_MEDIA_TYPE` |
 
 If any file in a multi-file upload is invalid, the **whole upload is rejected**
-and nothing is stored. The error message names the offending filename.
+and nothing is stored. Files are checked in upload order, and the error for the
+first bad file is returned. Its message starts with that file's name, for example
+`broken.xml is not well-formed XML: Unclosed tag 'testsuite'. (line 1)`.
+
+Accepted uploads are handled like this:
+- The bytes are decoded as strict UTF-8, keeping any BOM, so the stored `xml`
+  re-encodes to exactly the uploaded bytes.
+- `sha256` and `sizeBytes` are computed from the raw bytes.
+- Client file names are reduced to their last path segment (`C:\ci\out.xml`
+  becomes `out.xml`).
+- A missing content type is stored as `application/octet-stream`.
+- The run, its reports, suites and test cases are written in one transaction.
 
 Re-uploading identical content is allowed and creates a new run. Each raw
 report stores a `sha256`, so duplicates can be flagged later.
+
+**Known limitation:** storing is the slow part of an upload. A file with 10,000
+test cases takes about 0.3 s to parse and 3.5 s to write through Prisma's
+`createMany` on SQLite. If large reports become common, the fix is to batch the
+test case inserts with raw SQL.
 
 ## 3. Data model (Prisma + SQLite)
 
@@ -194,7 +212,8 @@ Unknown IDs return `404 { code: "NOT_FOUND" }`. Invalid query params return
 
 ### POST `/api/runs`
 `multipart/form-data`: one or more parts named `files`, plus an optional text
-field `label` (max 200 chars).
+field `label` (max 200 chars, trimmed; blank means no label). Other text fields
+are ignored.
 → `201` with a `RunSummary` and a `Location: /api/runs/:id` header.
 
 ```ts

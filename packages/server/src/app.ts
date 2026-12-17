@@ -1,27 +1,35 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
-import type { HealthResponse } from '@trd/shared';
+import multipart from '@fastify/multipart';
+import type { Db } from './db/client.js';
+import { registerErrorHandling } from './http/errors.js';
+import { healthRoutes } from './routes/health.js';
+import { runsRoutes } from './routes/runs.js';
+
+export type AppOptions = {
+  db: Db;
+  logger?: FastifyServerOptions['logger'];
+  /** Upload limits; defaults follow docs/ai/spec.md. */
+  upload?: { maxFileBytes?: number; maxFiles?: number };
+};
+
+export const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const DEFAULT_MAX_FILES = 20;
 
 /**
  * Builds the Fastify app without listening, so tests can use `app.inject()`.
  */
-export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
-  const app = Fastify(options);
+export async function buildApp({ db, logger = false, upload = {} }: AppOptions): Promise<FastifyInstance> {
+  const maxFileBytes = upload.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
+  const maxFiles = upload.maxFiles ?? DEFAULT_MAX_FILES;
 
-  app.get(
-    '/api/health',
-    {
-      schema: {
-        response: {
-          200: {
-            type: 'object',
-            properties: { status: { type: 'string', enum: ['ok'] } },
-            required: ['status'],
-          },
-        },
-      },
-    },
-    async (): Promise<HealthResponse> => ({ status: 'ok' }),
-  );
+  const app = Fastify({ logger });
+  registerErrorHandling(app);
+
+  await app.register(multipart, {
+    limits: { fileSize: maxFileBytes, files: maxFiles, fields: 10, fieldSize: 4096, parts: maxFiles + 10 },
+  });
+  await app.register(healthRoutes);
+  await app.register(runsRoutes, { db, maxFileBytes });
 
   return app;
 }

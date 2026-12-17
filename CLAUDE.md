@@ -41,7 +41,7 @@ Prisma's SQLite adapter, used directly only by the test DB helper).
 ## Folder layout
 
 > Workspaces are scaffolded (packages `@trd/shared`, `@trd/server`, `@trd/web`).
-> Not yet created: `routes/`, `junit/`, repositories, web `pages/`/`components/`/`api/`,
+> Not yet created: web `pages/`/`components/`/`api/`,
 > Cucumber `step_definitions/`/`support/`/`fixtures/`, CI and Docker files.
 
 ```
@@ -49,11 +49,15 @@ packages/
   shared/            API DTO types, TestStatus union, testKey helper (no runtime deps)
   server/
     src/app.ts       buildApp() factory (used by server entry AND tests)
-    src/routes/      one file per resource (runs, tests, health)
+    src/routes/      HTTP only: one plugin per resource (runs, tests, health)
+    src/runs/        run logic: prepare.ts (pure: validate+parse+combine files),
+                     repository.ts (Prisma writes/reads), summary.ts (DTO mapping)
+    src/http/        error handler (one error shape) and shared JSON schemas
+    src/errors.ts    AppError(statusCode, code, message): throw it for API errors
     src/junit/       pure JUnit parser: string -> ParsedReport (no DB/HTTP)
     src/db/          createDb() Prisma client factory + repository functions
     src/generated/   generated Prisma client (gitignored, never edit)
-    src/test/        test helpers, e.g. createTestDb()
+    src/test/        test helpers: createTestDb(), createTestApp()
     prisma/          schema.prisma, migrations/ (committed)
     prisma7.config.ts  Prisma CLI config (schema path, DATABASE_URL)
   web/
