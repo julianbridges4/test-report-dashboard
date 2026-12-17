@@ -128,6 +128,12 @@ or a fix. Two or more switches in a short window is the usual sign of a flaky te
 
 - **Routing:** React Router (v7), one page component per route
   (`src/App.tsx`, spec section 5).
+- **Code splitting:** each page is lazy-loaded (`React.lazy`) into its own
+  chunk, with a "Loading page…" fallback under the header. Recharts is most of
+  the bundle's size and only the run history and test history pages use it, so
+  the other pages no longer download it. The first download went from one
+  722 kB file (213 kB gzipped) to a 265 kB entry chunk (85 kB gzipped) plus the
+  page's own chunk.
 - **URL state:** filters, search and paging live in the query string
   (`useSearchParams`). Reloading a page or sharing a link keeps the exact view,
   and the browser's back button undoes a filter change.

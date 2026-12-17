@@ -1,4 +1,9 @@
+import { Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router';
+import { Loading } from './LoadState';
+
+/** Shown while a page's code loads; distinct from a page's own "Loading…" for data. */
+export const PAGE_LOADING = 'Loading page…';
 
 export function Layout() {
   return (
@@ -20,7 +25,10 @@ export function Layout() {
         </div>
       </header>
       <main id="main" className="container">
-        <Outlet />
+        {/* Pages are loaded on demand (see App.tsx); the header stays while one loads. */}
+        <Suspense fallback={<Loading label={PAGE_LOADING} />}>
+          <Outlet />
+        </Suspense>
       </main>
     </>
   );

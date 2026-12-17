@@ -13,14 +13,14 @@ vi.mock('../api/client', async (importOriginal) => ({
 const xml = (name: string) => new File(['<testsuite/>'], name, { type: 'application/xml' });
 
 describe('Upload page', () => {
-  it('cannot submit without a file', () => {
-    renderApp('/upload');
+  it('cannot submit without a file', async () => {
+    await renderApp('/upload');
     expect(screen.getByRole('button', { name: 'Upload' })).toBeDisabled();
   });
 
   it('uploads the selected files with a label and opens the new run', async () => {
     api.uploadRun.mockResolvedValue(run({ id: 'new-run' }));
-    const { user } = renderApp('/upload');
+    const { user } = await renderApp('/upload');
 
     await user.upload(screen.getByLabelText('JUnit XML files'), [xml('a.xml'), xml('b.xml')]);
     await user.type(screen.getByLabelText('Label (optional)'), 'nightly #42');
@@ -33,7 +33,7 @@ describe('Upload page', () => {
   });
 
   it('lists selected files and lets the user remove one', async () => {
-    const { user } = renderApp('/upload');
+    const { user } = await renderApp('/upload');
     await user.upload(screen.getByLabelText('JUnit XML files'), [xml('a.xml'), xml('b.xml')]);
 
     await user.click(screen.getByRole('button', { name: 'Remove a.xml' }));
@@ -47,7 +47,7 @@ describe('Upload page', () => {
     api.uploadRun.mockRejectedValue(
       new ApiRequestError(400, 'MALFORMED_XML', "broken.xml is not well-formed XML: Unclosed tag 'testsuite'. (line 1)"),
     );
-    const { user } = renderApp('/upload');
+    const { user } = await renderApp('/upload');
     await user.upload(screen.getByLabelText('JUnit XML files'), [xml('good.xml'), xml('broken.xml')]);
     await user.click(screen.getByRole('button', { name: 'Upload' }));
 
@@ -60,7 +60,7 @@ describe('Upload page', () => {
 
   it('shows errors that are not about one file above the button', async () => {
     api.uploadRun.mockRejectedValue(new ApiRequestError(0, 'NETWORK_ERROR', 'Could not reach the server.'));
-    const { user } = renderApp('/upload');
+    const { user } = await renderApp('/upload');
     await user.upload(screen.getByLabelText('JUnit XML files'), [xml('a.xml')]);
     await user.click(screen.getByRole('button', { name: 'Upload' }));
 

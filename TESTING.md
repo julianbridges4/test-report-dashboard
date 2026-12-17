@@ -71,8 +71,11 @@ instead of relying on the clock.
 Component tests run in jsdom with React Testing Library.
 
 - **Page tests** (`pages/*.test.tsx`, `App.test.tsx`) render the **whole app**
-  at a URL with `renderApp(url)` (`src/test/render.tsx`), so routing,
-  layout and URL state are tested together with the page. They mock the API
+  at a URL with `await renderApp(url)` (`src/test/render.tsx`), so routing,
+  layout and URL state are tested together with the page. Pages are
+  lazy-loaded, so `renderApp` imports them all up front and resolves once the
+  route's page has replaced the "Loading page…" fallback. A test that clicks
+  through to another page waits for the URL with `waitFor`. They mock the API
   module, not `fetch`:
   `vi.mock('../api/client', ...)`, keeping the real `ApiRequestError`, with
   typed handles in `src/test/mockApi.ts` and sample data in

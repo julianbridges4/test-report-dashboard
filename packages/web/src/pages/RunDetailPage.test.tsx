@@ -21,7 +21,7 @@ describe('Run detail page', () => {
   it('shows the run totals', async () => {
     api.getRun.mockResolvedValue(runDetail());
     api.listTests.mockResolvedValue(page(failures));
-    renderApp('/runs/run-1');
+    await renderApp('/runs/run-1');
 
     const totals = await screen.findByLabelText('Run totals');
     const value = (label: string) => within(totals).getByText(label).nextElementSibling?.textContent;
@@ -32,7 +32,7 @@ describe('Run detail page', () => {
   it('lists failing tests first, with status shown as text', async () => {
     api.getRun.mockResolvedValue(runDetail());
     api.listTests.mockResolvedValue(page(failures));
-    renderApp('/runs/run-1');
+    await renderApp('/runs/run-1');
 
     const table = await screen.findByRole('table', { name: 'Failing tests' });
     const rows = within(table).getAllByRole('row').slice(1);
@@ -47,14 +47,14 @@ describe('Run detail page', () => {
   it('says so when all tests passed', async () => {
     api.getRun.mockResolvedValue(runDetail({ tests: 5, passed: 5, failed: 0, errors: 0, skipped: 0, passRate: 1 }));
     api.listTests.mockResolvedValue(page([]));
-    renderApp('/runs/run-1');
+    await renderApp('/runs/run-1');
     expect(await screen.findByText('All tests passed.')).toBeInTheDocument();
   });
 
   it('links suites to the explorer and raw reports to their download', async () => {
     api.getRun.mockResolvedValue(runDetail());
     api.listTests.mockResolvedValue(page(failures));
-    renderApp('/runs/run-1');
+    await renderApp('/runs/run-1');
 
     expect(await screen.findByRole('link', { name: 'LoginTests' })).toHaveAttribute('href', '/runs/run-1/tests?suite=suite-login');
     const download = screen.getByRole('link', { name: 'mixed_results.xml' });
@@ -65,7 +65,7 @@ describe('Run detail page', () => {
   it('links each failing test to its history', async () => {
     api.getRun.mockResolvedValue(runDetail());
     api.listTests.mockResolvedValue(page(failures));
-    renderApp('/runs/run-1');
+    await renderApp('/runs/run-1');
     expect(await screen.findByRole('link', { name: 'rejects expired session' })).toHaveAttribute(
       'href',
       '/tests/history?testKey=LoginTests%3A%3Arejects+expired+session',
@@ -75,7 +75,7 @@ describe('Run detail page', () => {
   it('shows a not-found page for an unknown run', async () => {
     api.getRun.mockRejectedValue(new ApiRequestError(404, 'NOT_FOUND', 'Run nope not found'));
     api.listTests.mockRejectedValue(new ApiRequestError(404, 'NOT_FOUND', 'Run nope not found'));
-    renderApp('/runs/nope');
+    await renderApp('/runs/nope');
     expect(await screen.findByRole('heading', { name: 'Run not found' })).toBeInTheDocument();
   });
 });

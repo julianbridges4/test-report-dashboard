@@ -65,7 +65,7 @@ packages/
     src/components/  reusable UI pieces (charts, tiles, status badge/strip, pagination)
     src/api/         typed fetch client using @trd/shared types (the only place that calls fetch)
     src/lib/         format.ts (durations, percents, run titles), useAsync.ts (loading hook)
-    src/test/        renderApp(url) with MemoryRouter, fixtures, typed API mocks
+    src/test/        await renderApp(url) with MemoryRouter, fixtures, typed API mocks
     src/styles.css   design tokens (light + dark) and all styles
 features/
   *.feature          Gherkin acceptance specs (@ui / @api)
@@ -177,7 +177,11 @@ A failed `@ui` scenario attaches a screenshot to `reports/cucumber-report.html`.
   (helpers in `features/support/ui.ts`) and read text without `aria-hidden`
   icons. Given steps seed data through the API, not the browser. Wait with
   Playwright's auto-retrying `expect`, never with fixed sleeps.
-- Page tests render the whole app with `renderApp(url)` and mock the API module
+- Pages are lazy-loaded (`React.lazy` in `App.tsx`, one chunk each, so the
+  chart library loads only with the pages that use it). A new page is added the
+  same way and to the preload list in `src/test/render.tsx`.
+- Page tests render the whole app with `await renderApp(url)` (it resolves once
+  the lazy page is shown) and mock the API module
   with `vi.mock('../api/client', ...)`, keeping the real `ApiRequestError`.
   Never mock `fetch` in page tests; `api/client.test.ts` covers the client.
 - Filter, search and paging state belongs in the URL (`useSearchParams`).

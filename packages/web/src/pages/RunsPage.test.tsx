@@ -20,7 +20,7 @@ function historyTable() {
 describe('Runs page', () => {
   it('guides the user to upload when there are no runs', async () => {
     api.listRuns.mockResolvedValue(page([]));
-    renderApp('/');
+    await renderApp('/');
 
     expect(await screen.findByRole('heading', { name: 'No runs yet' })).toBeInTheDocument();
     const links = screen.getAllByRole('link', { name: 'Upload results' });
@@ -29,7 +29,7 @@ describe('Runs page', () => {
 
   it('lists runs as the API returns them (newest first) with totals and pass rate', async () => {
     api.listRuns.mockResolvedValue(page([build2, build1]));
-    renderApp('/');
+    await renderApp('/');
 
     const rows = within(await waitFor(historyTable)).getAllByRole('row').slice(1);
     const cells = rows.map((r) => Array.from(r.querySelectorAll('th, td'), (c) => c.textContent));
@@ -41,23 +41,24 @@ describe('Runs page', () => {
 
   it('shows the trend chart for recent runs', async () => {
     api.listRuns.mockResolvedValue(page([build2, build1]));
-    renderApp('/');
+    await renderApp('/');
     expect(await screen.findByRole('heading', { name: 'Failing tests in the last 2 runs' })).toBeInTheDocument();
     expect(api.listRuns).toHaveBeenCalledWith({ limit: 30 }, expect.any(AbortSignal));
   });
 
   it('opens a run from the history', async () => {
     api.listRuns.mockResolvedValue(page([build2]));
-    const { user } = renderApp('/');
+    const { user } = await renderApp('/');
     await user.click(await screen.findByRole('link', { name: 'build 2' }));
-    expect(currentLocation()).toBe('/runs/r2');
+    // The run page is lazy-loaded, so the navigation finishes asynchronously.
+    await waitFor(() => expect(currentLocation()).toBe('/runs/r2'));
   });
 
   it('pages through the history with the page in the URL', async () => {
     api.listRuns.mockImplementation(async ({ limit, offset = 0 }) =>
       page(limit === 30 ? [build2] : [build2], { total: 25, limit, offset }),
     );
-    const { user } = renderApp('/');
+    const { user } = await renderApp('/');
 
     expect(await screen.findByText('1–20 of 25 runs')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next' }));
@@ -69,7 +70,7 @@ describe('Runs page', () => {
 
   it('shows an error when the API fails', async () => {
     api.listRuns.mockRejectedValue(new Error('Could not reach the server.'));
-    renderApp('/');
+    await renderApp('/');
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server.');
   });
 });
