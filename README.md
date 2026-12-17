@@ -1,6 +1,47 @@
 # test-report-dashboard
 A reporting dashboard web app for receiving, storing, and displaying test results.
 
+Upload JUnit XML files and each upload becomes a stored run. You can then
+browse the run history, dig into failures, and follow any single test across
+runs to spot regressions and flaky tests. The same data is available through a
+documented REST API.
+
+## Screenshots
+
+**Run history:** every upload is kept. The chart shows failing tests per run.
+
+![Run history with a chart of failing tests per run and a table of runs](docs/screenshots/run-history.png)
+
+**Run detail:** totals, a status breakdown, the failures first, then suites and
+the original XML files.
+
+![Run detail page with stat tiles, a status bar, failures, suites and raw reports](docs/screenshots/run-detail.png)
+
+**Test explorer:** filter by status or suite, search by name, and expand a
+failure to see its message and stack trace. Filters are kept in the URL.
+
+![Test explorer filtered to errors and failures, with one failure expanded](docs/screenshots/test-explorer.png)
+
+**Test history:** one test across runs, with its pass rate, last failure, a
+status strip and its duration over time. Tests that keep flipping between pass
+and fail are flagged as flaky.
+
+![History of a flaky test across six runs](docs/screenshots/test-history.png)
+
+<details>
+<summary>Upload errors and dark mode</summary>
+
+An invalid file is rejected with a message under that file, and nothing from
+the upload is stored.
+
+![Upload page showing an error for a truncated XML file](docs/screenshots/upload-error.png)
+
+The app follows the system's light or dark setting.
+
+![Run detail page in dark mode](docs/screenshots/run-detail-dark.png)
+
+</details>
+
 ## Run with Docker
 
 Needs Docker Desktop (or Docker Engine with the Compose plugin).
@@ -40,5 +81,12 @@ npm install
 npm run dev   # API on :3000, web app on http://localhost:5173
 ```
 
-See [`CLAUDE.md`](CLAUDE.md) for the full list of commands, and
-[`docs/ai/spec.md`](docs/ai/spec.md) for requirements and the API.
+See [`CLAUDE.md`](CLAUDE.md) for the full list of commands.
+
+## Documentation
+
+- [`docs/ai/spec.md`](docs/ai/spec.md): requirements, JUnit parsing rules, data
+  model, API and pages.
+- [`DESIGN.md`](DESIGN.md): how it is built and why.
+- [`TESTING.md`](TESTING.md): the unit, feature and Docker tests, and how to run them.
+- [`features/`](features/): acceptance criteria in Gherkin.

@@ -75,6 +75,7 @@ features/
   fixtures/          sample JUnit XML files used by scenarios (listed in spec section 7)
 cucumber.mjs         Cucumber config (support code, report to reports/cucumber-report.html)
 docs/ai/             spec.md and other AI context
+docs/screenshots/    PNGs used by README.md (captured from the app with sample runs)
 .github/workflows/   ci.yml: three parallel jobs on push to main and on PRs: checks (db:check,
                      typecheck, lint, npm test, build), features (test:features; report uploaded)
                      and docker (docker:smoke)
