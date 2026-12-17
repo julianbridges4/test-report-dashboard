@@ -64,6 +64,20 @@ Feature: Results API
     And the run has the suites "CheckoutTests" and "LoginTests"
     And the run has 1 raw report named "mixed_results.xml"
 
+  Scenario: Run detail flags a file that an earlier run already holds
+    Given I have uploaded "mixed_results.xml" with label "build 1"
+    And I have uploaded "mixed_results.xml" with label "build 2"
+    When I GET the detail of run "build 2"
+    Then the response status is 200
+    And the response JSON contains:
+      | field                          | value             |
+      | reports.0.duplicateOf.runLabel | build 1           |
+      | reports.0.duplicateOf.filename | mixed_results.xml |
+    When I GET the detail of run "build 1"
+    Then the response JSON contains:
+      | field                 | value |
+      | reports.0.duplicateOf | null  |
+
   Scenario: Filter a run's tests by status
     Given I have uploaded "mixed_results.xml" with label "build 2"
     When I GET the tests of run "build 2" with query "status=failed,error"

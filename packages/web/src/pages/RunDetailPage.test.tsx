@@ -1,6 +1,8 @@
+import type { DuplicateOf } from '@trd/shared';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '../api/client';
+import { formatDateTime } from '../lib/format';
 import { page, runDetail, testCase } from '../test/fixtures';
 import { api } from '../test/mockApi';
 import { renderApp } from '../test/render';
@@ -70,6 +72,56 @@ describe('Run detail page', () => {
       'href',
       '/tests/history?testKey=LoginTests%3A%3Arejects+expired+session',
     );
+  });
+
+  describe('duplicate files', () => {
+    const original: DuplicateOf = { runId: 'run-0', runLabel: 'build 1', runCreatedAt: '2026-12-01T10:00:00.000Z', filename: 'mixed_results.xml' };
+    const report = (id: string, filename: string, duplicateOf: DuplicateOf | null) => ({
+      id,
+      filename,
+      sizeBytes: 100,
+      sha256: id.padEnd(64, '0'),
+      duplicateOf,
+    });
+
+    it('shows no note when no file was uploaded before', async () => {
+      api.getRun.mockResolvedValue(runDetail());
+      api.listTests.mockResolvedValue(page(failures));
+      await renderApp('/runs/run-1');
+      await screen.findByLabelText('Run totals');
+      expect(screen.queryByRole('note', { name: 'Duplicate files' })).not.toBeInTheDocument();
+    });
+
+    it('names each file that an earlier run holds and links to that run', async () => {
+      api.getRun.mockResolvedValue(
+        runDetail({
+          reportCount: 3,
+          reports: [
+            report('r1', 'mixed_results.xml', original),
+            report('r2', 'renamed.xml', { ...original, runLabel: null }),
+            report('r3', 'second_module.xml', null),
+          ],
+        }),
+      );
+      api.listTests.mockResolvedValue(page(failures));
+      await renderApp('/runs/run-1');
+
+      const note = await screen.findByRole('note', { name: 'Duplicate files' });
+      expect(within(note).getByText('2 of 3 files were uploaded before.')).toBeInTheDocument();
+      expect(within(note).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+        'mixed_results.xml was already uploaded in build 1.',
+        `renamed.xml is identical to mixed_results.xml in Run of ${formatDateTime(original.runCreatedAt)}.`,
+      ]);
+      expect(within(note).getByRole('link', { name: 'build 1' })).toHaveAttribute('href', '/runs/run-0');
+    });
+
+    it('says when the only file was uploaded before', async () => {
+      api.getRun.mockResolvedValue(runDetail({ reports: [report('r1', 'mixed_results.xml', original)] }));
+      api.listTests.mockResolvedValue(page(failures));
+      await renderApp('/runs/run-1');
+      const note = await screen.findByRole('note', { name: 'Duplicate files' });
+      expect(within(note).getByText('This file was uploaded before.')).toBeInTheDocument();
+    });
   });
 
   it('shows a not-found page for an unknown run', async () => {

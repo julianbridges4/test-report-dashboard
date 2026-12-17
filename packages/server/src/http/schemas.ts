@@ -65,13 +65,33 @@ export const rawReportMetaSchema = {
   },
 } as const;
 
+const duplicateOfSchema = {
+  type: 'object',
+  required: ['runId', 'runLabel', 'runCreatedAt', 'filename'],
+  properties: {
+    runId: { type: 'string' },
+    runLabel: nullableString,
+    runCreatedAt: { type: 'string', format: 'date-time' },
+    filename: { type: 'string' },
+  },
+} as const;
+
+const runReportSchema = {
+  type: 'object',
+  required: [...rawReportMetaSchema.required, 'duplicateOf'],
+  properties: {
+    ...rawReportMetaSchema.properties,
+    duplicateOf: { anyOf: [duplicateOfSchema, { type: 'null' }] },
+  },
+} as const;
+
 export const runDetailSchema = {
   type: 'object',
   required: [...runSummarySchema.required, 'suites', 'reports'],
   properties: {
     ...runSummarySchema.properties,
     suites: { type: 'array', items: suiteSummarySchema },
-    reports: { type: 'array', items: rawReportMetaSchema },
+    reports: { type: 'array', items: runReportSchema },
   },
 } as const;
 

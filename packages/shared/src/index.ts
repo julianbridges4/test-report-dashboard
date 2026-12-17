@@ -46,8 +46,14 @@ export type SuiteSummary = Totals & {
 /** Metadata of one uploaded file; GET /api/runs/:runId/raw?reportId= returns its XML. */
 export type RawReportMeta = { id: string; filename: string; sizeBytes: number; sha256: string };
 
+/** The earliest earlier run that holds a file with the same bytes (same sha256). */
+export type DuplicateOf = { runId: string; runLabel: string | null; runCreatedAt: string; filename: string };
+
+/** A raw report as listed in a run's detail, flagged when an earlier run already has it. */
+export type RunReport = RawReportMeta & { duplicateOf: DuplicateOf | null };
+
 /** GET /api/runs/:runId */
-export type RunDetail = RunSummary & { suites: SuiteSummary[]; reports: RawReportMeta[] };
+export type RunDetail = RunSummary & { suites: SuiteSummary[]; reports: RunReport[] };
 
 /** One test case in a run (GET /api/runs/:runId/tests). */
 export type TestCaseDto = {

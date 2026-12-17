@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createTestApp, seedRun, type TestApp } from '../test/app.js';
+import { createTestApp, postRun, seedRun, type TestApp } from '../test/app.js';
 import { contentDisposition } from './runs.js';
 
 const MIXED = `<?xml version="1.0" encoding="UTF-8"?>
@@ -89,8 +89,56 @@ describe('GET /api/runs/:runId', () => {
       }),
     ]);
     expect(body.reports).toEqual([
-      { id: expect.any(String), filename: 'mixed.xml', sizeBytes: Buffer.byteLength(MIXED), sha256: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      {
+        id: expect.any(String),
+        filename: 'mixed.xml',
+        sizeBytes: Buffer.byteLength(MIXED),
+        sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+        duplicateOf: null,
+      },
     ]);
+  });
+
+  describe('duplicate files', () => {
+    const duplicates = async (runId: string) =>
+      (await get(`/api/runs/${runId}`)).json().reports.map((r: { filename: string; duplicateOf: unknown }) => [r.filename, r.duplicateOf]);
+
+    it('flags a file that an earlier run already holds, pointing at the earliest copy', async () => {
+      const first = await seedRun(t, MIXED, { label: 'build 1', createdAt: '2026-12-01T00:00:00.000Z', filename: 'mixed.xml' });
+      await seedRun(t, MIXED, { label: 'build 2', createdAt: '2026-12-02T00:00:00.000Z', filename: 'mixed.xml' });
+      const third = await seedRun(t, MIXED, { label: 'build 3', createdAt: '2026-12-03T00:00:00.000Z', filename: 'renamed.xml' });
+
+      expect(await duplicates(first)).toEqual([['mixed.xml', null]]);
+      expect(await duplicates(third)).toEqual([
+        ['renamed.xml', { runId: first, runLabel: 'build 1', runCreatedAt: '2026-12-01T00:00:00.000Z', filename: 'mixed.xml' }],
+      ]);
+    });
+
+    it('matches by content, not by name, and flags each file on its own', async () => {
+      await seedRun(t, SMALL, { label: 'build 1', createdAt: '2026-12-01T00:00:00.000Z', filename: 'results.xml' });
+      const res = await postRun(t.app, [
+        { filename: 'results.xml', content: MIXED },
+        { filename: 'search.xml', content: SMALL },
+      ]);
+      const second = res.json().id;
+
+      const flagged = await duplicates(second);
+      expect(flagged[0]).toEqual(['results.xml', null]);
+      expect(flagged[1]).toEqual(['search.xml', expect.objectContaining({ runLabel: 'build 1', filename: 'results.xml' })]);
+    });
+
+    it('does not flag an earlier run because of a later upload', async () => {
+      const first = await seedRun(t, MIXED, { createdAt: '2026-12-01T00:00:00.000Z' });
+      await seedRun(t, MIXED, { createdAt: '2026-12-02T00:00:00.000Z' });
+      expect(await duplicates(first)).toEqual([['results.xml', null]]);
+    });
+
+    it('breaks a tie in upload time by run id, like the run list', async () => {
+      const at = '2026-12-01T00:00:00.000Z';
+      const ids = [await seedRun(t, MIXED, { createdAt: at }), await seedRun(t, MIXED, { createdAt: at })].sort();
+      expect(await duplicates(ids[0]!)).toEqual([['results.xml', null]]);
+      expect((await duplicates(ids[1]!))[0][1]).toMatchObject({ runId: ids[0] });
+    });
   });
 
   it('returns 404 for an unknown run', async () => {

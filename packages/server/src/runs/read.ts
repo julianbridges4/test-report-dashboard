@@ -1,4 +1,4 @@
-import type { Page, RawReportMeta, RunDetail, RunSummary, TestCaseDto, TestStatus } from '@trd/shared';
+import type { DuplicateOf, Page, RawReportMeta, RunDetail, RunSummary, TestCaseDto, TestStatus } from '@trd/shared';
 import type { Db } from '../db/client.js';
 import { AppError } from '../errors.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -42,7 +42,10 @@ export async function getRunDetail(db: Db, runId: string): Promise<RunDetail> {
   });
   if (!run) throw runNotFound(runId);
 
-  const { suites, reports, ...summary } = run;
+  const { suites, reports: reportMeta, ...summary } = run;
+  const reports = await Promise.all(
+    reportMeta.map(async (report) => ({ ...report, duplicateOf: await findDuplicateOf(db, run, report.sha256) })),
+  );
   return {
     ...toRunSummary(summary, reports.length),
     suites: suites.map((s) => ({
@@ -58,6 +61,33 @@ export async function getRunDetail(db: Db, runId: string): Promise<RunDetail> {
       durationMs: s.durationMs,
     })),
     reports,
+  };
+}
+
+/**
+ * The earliest run before `run` that holds a file with the same bytes, or null.
+ * "Before" follows the run list order: createdAt, then id. Pointing at the
+ * earliest copy means every re-upload of a file links to the original.
+ */
+export async function findDuplicateOf(
+  db: Db,
+  run: { id: string; createdAt: Date },
+  sha256: string,
+): Promise<DuplicateOf | null> {
+  const original = await db.rawReport.findFirst({
+    where: {
+      sha256,
+      run: { OR: [{ createdAt: { lt: run.createdAt } }, { createdAt: run.createdAt, id: { lt: run.id } }] },
+    },
+    orderBy: [{ run: { createdAt: 'asc' } }, { runId: 'asc' }, { id: 'asc' }],
+    select: { filename: true, run: { select: { id: true, label: true, createdAt: true } } },
+  });
+  if (!original) return null;
+  return {
+    runId: original.run.id,
+    runLabel: original.run.label,
+    runCreatedAt: original.run.createdAt.toISOString(),
+    filename: original.filename,
   };
 }
 

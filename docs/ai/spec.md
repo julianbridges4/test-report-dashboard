@@ -105,7 +105,8 @@ Accepted uploads are handled like this:
 - The run, its reports, suites and test cases are written in one transaction.
 
 Re-uploading identical content is allowed and creates a new run. Each raw
-report stores a `sha256`, so duplicates can be flagged later.
+report stores a `sha256`, and the run detail flags a file whose bytes an
+earlier run already holds (see `GET /api/runs/:runId`).
 
 **Known limitation:** storing is the slow part of an upload. A file with 10,000
 test cases takes about 0.3 s to parse and 3.5 s to write through Prisma's
@@ -245,14 +246,23 @@ validated, and an out-of-range or unknown value returns `400 VALIDATION_ERROR`.
 desc (then `id` desc). The trend chart uses this endpoint.
 
 ### GET `/api/runs/:runId`
-→ `RunDetail` = `RunSummary & { suites: SuiteSummary[], reports: RawReportMeta[] }`.
+→ `RunDetail` = `RunSummary & { suites: SuiteSummary[], reports: RunReport[] }`.
 `suites` are sorted by name, and `reports` are in upload order. An unknown run
 returns 404.
 
 ```ts
 type SuiteSummary = Totals & { id: string; name: string; timestamp: string | null; hostname: string | null; durationMs: number };
 type RawReportMeta = { id: string; filename: string; sizeBytes: number; sha256: string };
+type RunReport = RawReportMeta & { duplicateOf: DuplicateOf | null };
+type DuplicateOf = { runId: string; runLabel: string | null; runCreatedAt: string; filename: string };
 ```
+
+**Duplicate files:** `duplicateOf` is the earliest run *before* this one (in
+run list order: `createdAt`, then `id`) that holds a file with the same
+`sha256`, with that file's name there. It matches by content, so a renamed copy
+is flagged too, and every re-upload of a file points at the original. Files of
+the same run are not compared with each other, and a later upload never flags
+an earlier run. `null` means no earlier run holds the file.
 
 ### GET `/api/runs/:runId/tests`
 Query parameters:
@@ -327,7 +337,7 @@ the URL, so reloading a page or sharing its link keeps the view.
 |---|---|---|
 | `/` (`?page=`) | Run history | "Failing tests in the last N runs" chart (failed and errors stacked per run, last 30, oldest → newest; click a column to open its run). Table: run (label, or upload time), uploaded at, total/passed/failed/errors/skipped, pass rate, duration; 20 per page. Empty state "No runs yet" links to Upload. |
 | `/upload` | Upload | Drop zone or file picker (multiple files), list of selected files with Remove, optional label (max 200), Upload button (disabled until a file is chosen). An error about one file is shown under that file; other errors are shown above the button. On success, navigates to `/runs/:id`. |
-| `/runs/:runId` | Run detail | Stat tiles (total, passed, failed, errors, skipped, pass rate, duration), a segmented bar of the status counts, "Failures" (errors then failures, up to 50, each linked to its history) or "All tests passed", suites table (each suite opens the explorer filtered to it), raw report download links. Unknown run: "Run not found". |
+| `/runs/:runId` | Run detail | Stat tiles (total, passed, failed, errors, skipped, pass rate, duration), a segmented bar of the status counts, "Failures" (errors then failures, up to 50, each linked to its history) or "All tests passed", suites table (each suite opens the explorer filtered to it), raw report download links. A note under the title names each file that an earlier run already holds, with a link to that run ("mixed_results.xml was already uploaded in nightly #1."). Unknown run: "Run not found". |
 | `/runs/:runId/tests` (`?status=&suite=&q=&page=`) | Test explorer | Status chips (toggle, with counts), suite select, debounced name search. Paginated table, 50 per page: status, name, suite, duration, "History" link. A test with failure details expands (button on its name) to show the message, type and stack trace. |
 | `/tests/history?testKey=` | Test history | Name, classname, "Flaky" badge; tiles for pass rate, runs seen, last failure (link) and stability. A status strip has one linked cell per run, oldest → newest. Then a duration line chart and a table of every entry, newest first, linking back to each run. |
 

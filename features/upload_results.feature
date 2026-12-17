@@ -70,3 +70,15 @@ Feature: Upload JUnit results
     And I submit the upload
     And I open the run history page
     Then I see 2 runs in the run history
+
+  Scenario: A file that an earlier run already holds is flagged
+    Given I have uploaded "mixed_results.xml" with label "nightly #1"
+    When I open the upload page
+    And I select the files "mixed_results.xml" and "second_module.xml"
+    And I submit the upload
+    Then I am taken to the run detail page for the new run
+    And the duplicate note says "1 of 2 files were uploaded before."
+    And the duplicate note says "mixed_results.xml was already uploaded in nightly #1."
+    When I follow the duplicate note to "nightly #1"
+    Then I am on the run detail page for "nightly #1"
+    And there is no duplicate note

@@ -4,8 +4,8 @@ The project has two levels of automated tests:
 
 | Level | Tool | What it proves | Count (Dec 2026) |
 |---|---|---|---|
-| Unit, route and component | Vitest (+ React Testing Library) | Each rule and each page behaves as specified, in isolation | 238 tests: shared 2, server 157, web 79 |
-| Feature (acceptance) | Cucumber.js (Gherkin) + Playwright | The real API and the real built web app work together the way a user expects | 51 scenarios, 411 steps |
+| Unit, route and component | Vitest (+ React Testing Library) | Each rule and each page behaves as specified, in isolation | 245 tests: shared 2, server 161, web 82 |
+| Feature (acceptance) | Cucumber.js (Gherkin) + Playwright | The real API and the real built web app work together the way a user expects | 53 scenarios, 435 steps |
 
 Both levels run in CI on every push to `main` and on every pull request,
 together with a smoke test of the Docker images.
@@ -53,7 +53,7 @@ temp directory. The development database is never touched.
 | File | Covers |
 |---|---|
 | `routes/runs.test.ts` | `POST /api/runs`: accepted uploads (stored rows, file kept byte-for-byte including a BOM, several files in one run, identical re-uploads, directories stripped from file names), every rejection code in the upload validation table, upload limits (with small limits passed to `buildApp()`), and a check that a rejected upload stores nothing. |
-| `routes/runs.read.test.ts` | Run list order and paging, run detail, test case filters (status, suite, search with literal `%` and `_`), severity ordering, raw report list and byte-for-byte download with `Content-Disposition`, and 404s. |
+| `routes/runs.read.test.ts` | Run list order and paging, run detail, duplicate file flagging (earliest copy, renamed files, ties in upload time), test case filters (status, suite, search with literal `%` and `_`), severity ordering, raw report list and byte-for-byte download with `Content-Disposition`, and 404s. |
 | `routes/tests.test.ts` | `GET /api/tests/history`: newest first, pass rate, last failure and flaky flag, runs without the test left out, `limit` applied to entries but not stats, 404. |
 | `app.test.ts` | Health check and the error shape for unknown routes. |
 | `http/openapi.test.ts` | The OpenAPI document lists every route. A new route must be added here. |
@@ -98,11 +98,11 @@ Gherkin before the code. Each scenario is tagged `@ui` (drives a browser) or
 
 | Feature file | Tag | Scenarios | Requirements |
 |---|---|---|---|
-| `upload_results.feature` | `@ui` | 9, with an outline for invalid files | R1 |
+| `upload_results.feature` | `@ui` | 10, with an outline for invalid files | R1 |
 | `browse_run_history.feature` | `@ui` | 7 | R2, R4 |
 | `inspect_failures.feature` | `@ui` | 8 | R2 |
 | `test_history.feature` | `@ui` | 7 | R2, R5 |
-| `results_api.feature` | `@api` | 14, with outlines for bad uploads and 404s | R1, R3, R4, R5 |
+| `results_api.feature` | `@api` | 15, with outlines for bad uploads and 404s | R1, R3, R4, R5 |
 
 The full requirement-to-test mapping is in spec section 6.
 

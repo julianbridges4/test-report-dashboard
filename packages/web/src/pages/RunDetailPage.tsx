@@ -1,4 +1,4 @@
-import type { TestCaseDto } from '@trd/shared';
+import type { DuplicateOf, RunReport, TestCaseDto } from '@trd/shared';
 import { Link, useParams } from 'react-router';
 import { getRun, listTests, rawReportUrl } from '../api/client';
 import { Breadcrumbs } from '../components/Breadcrumbs';
@@ -57,6 +57,8 @@ export function RunDetailPage() {
           Explore all tests
         </Link>
       </div>
+
+      <DuplicateNote reports={r.reports} />
 
       <StatTiles
         label="Run totals"
@@ -138,6 +140,51 @@ export function RunDetailPage() {
         </ul>
       </section>
     </>
+  );
+}
+
+type DuplicateReport = RunReport & { duplicateOf: DuplicateOf };
+
+/** Says which files of this run an earlier run already holds, with a link to it. */
+function DuplicateNote({ reports }: { reports: RunReport[] }) {
+  const duplicates = reports.filter((r): r is DuplicateReport => r.duplicateOf !== null);
+  if (duplicates.length === 0) return null;
+
+  const summary =
+    duplicates.length === reports.length
+      ? reports.length === 1
+        ? 'This file was uploaded before.'
+        : `All ${reports.length} files were uploaded before.`
+      : `${duplicates.length} of ${reports.length} files were uploaded before.`;
+
+  return (
+    <div className="note" role="note" aria-label="Duplicate files">
+      <p>
+        <strong>{summary}</strong>
+      </p>
+      <ul>
+        {duplicates.map(({ id, filename, duplicateOf: original }) => {
+          const runLink = (
+            <Link to={`/runs/${original.runId}`}>
+              {runTitle({ label: original.runLabel, createdAt: original.runCreatedAt })}
+            </Link>
+          );
+          return (
+            <li key={id}>
+              {original.filename === filename ? (
+                <>
+                  {filename} was already uploaded in {runLink}.
+                </>
+              ) : (
+                <>
+                  {filename} is identical to {original.filename} in {runLink}.
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

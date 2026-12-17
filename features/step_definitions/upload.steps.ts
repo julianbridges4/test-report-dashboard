@@ -80,3 +80,21 @@ Then('I see the error {string} for the file {string}', async function (this: Tes
 Then('the upload button is disabled', async function (this: TestWorld) {
   await expect(this.page.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled();
 });
+
+function duplicateNote(world: TestWorld) {
+  return world.page.getByRole('note', { name: 'Duplicate files' });
+}
+
+Then('the duplicate note says {string}', async function (this: TestWorld, text: string) {
+  await expect(duplicateNote(this)).toContainText(text);
+});
+
+Then('there is no duplicate note', async function (this: TestWorld) {
+  // Wait for the run to be shown first, so "no note" is not just "not loaded yet".
+  await expect(this.page.getByLabel('Run totals', { exact: true })).toBeVisible();
+  await expect(duplicateNote(this)).toHaveCount(0);
+});
+
+When('I follow the duplicate note to {string}', async function (this: TestWorld, label: string) {
+  await duplicateNote(this).getByRole('link', { name: label, exact: true }).click();
+});

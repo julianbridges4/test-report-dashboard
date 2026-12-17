@@ -97,6 +97,12 @@ Prisma on SQLite, with four tables: `Run` → `RawReport` → `Suite` → `TestC
 
 ### Queries
 
+**Duplicate files** are found when a run's detail is read, not when it is
+uploaded. Re-uploading is allowed (it is still a new run), so nothing needs to
+be stored: for each file, one indexed lookup on `RawReport.sha256` finds the
+earliest earlier run with the same bytes. A run has at most 20 files, so this
+adds at most 20 small queries to the run detail, and none to the run list.
+
 Most reads use Prisma's query API. The test explorer query
 (`GET /api/runs/:runId/tests`) uses raw SQL, because it sorts by status severity
 (error, failed, skipped, passed), an order Prisma can't express. It is written
@@ -181,8 +187,6 @@ container start, the `prisma` CLI is a runtime dependency of the server package.
 - **Single SQLite file.** That's fine for a single-user tool. SQLite allows one
   writer at a time, so many concurrent uploads, or more than one API instance,
   would need a server database (Prisma makes moving to Postgres a small change).
-- **Duplicate uploads are allowed** and create a new run. Each raw report stores
-  a `sha256`, so duplicates can be flagged in the UI later without a migration.
 - **Flakiness uses a fixed rule** (10 results, 2 switches). It could be made
   configurable, or extended to retries within one run.
 - **No authentication** and no artifacts such as screenshots or logs: both are

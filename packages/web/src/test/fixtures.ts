@@ -25,7 +25,7 @@ export function runDetail(overrides: Partial<RunDetail> = {}): RunDetail {
       { id: 'suite-checkout', name: 'CheckoutTests', timestamp: null, hostname: null, tests: 6, passed: 3, failed: 1, errors: 1, skipped: 1, durationMs: 1000 },
       { id: 'suite-login', name: 'LoginTests', timestamp: null, hostname: null, tests: 4, passed: 3, failed: 1, errors: 0, skipped: 0, durationMs: 500 },
     ],
-    reports: [{ id: 'report-1', filename: 'mixed_results.xml', sizeBytes: 2048, sha256: 'a'.repeat(64) }],
+    reports: [{ id: 'report-1', filename: 'mixed_results.xml', sizeBytes: 2048, sha256: 'a'.repeat(64), duplicateOf: null }],
     ...overrides,
   };
 }
