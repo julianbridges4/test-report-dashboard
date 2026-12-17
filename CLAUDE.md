@@ -41,7 +41,7 @@ Prisma's SQLite adapter, used directly only by the test DB helper).
 ## Folder layout
 
 > Workspaces are scaffolded (packages `@trd/shared`, `@trd/server`, `@trd/web`).
-> Not yet created: web `pages/`/`components/`/`api/`,
+> Not yet created:
 > Cucumber `step_definitions/`/`support/`/`fixtures/`, CI and Docker files.
 
 ```
@@ -62,9 +62,13 @@ packages/
     prisma/          schema.prisma, migrations/ (committed)
     prisma7.config.ts  Prisma CLI config (schema path, DATABASE_URL)
   web/
-    src/pages/       one component per route (see spec "UI routes")
-    src/components/  reusable UI pieces (charts, tables, status badges)
-    src/api/         typed fetch client using @shared types
+    src/App.tsx      route table (spec section 5); main.tsx wraps it in BrowserRouter
+    src/pages/       one component per route, each with a *.test.tsx
+    src/components/  reusable UI pieces (charts, tiles, status badge/strip, pagination)
+    src/api/         typed fetch client using @trd/shared types (the only place that calls fetch)
+    src/lib/         format.ts (durations, percents, run titles), useAsync.ts (loading hook)
+    src/test/        renderApp(url) with MemoryRouter, fixtures, typed API mocks
+    src/styles.css   design tokens (light + dark) and all styles
 features/
   *.feature          Gherkin acceptance specs (@ui / @api)
   step_definitions/  Cucumber steps (TypeScript)
@@ -154,3 +158,14 @@ Run one feature: `npm run test:features -- features/upload_results.feature`.
   (`.claude/`, `.agents/`, `.windsurf/`).
 - Frontend: semantic HTML and accessible names (Playwright and RTL select by
   role/label, not CSS classes). Use `data-testid` only as a last resort.
+- Page tests render the whole app with `renderApp(url)` and mock the API module
+  with `vi.mock('../api/client', ...)`, keeping the real `ApiRequestError`.
+  Never mock `fetch` in page tests; `api/client.test.ts` covers the client.
+- Filter, search and paging state belongs in the URL (`useSearchParams`).
+- Status is never shown by colour alone: use `StatusBadge` (icon + label).
+  Status colours and chart rules are in spec section 5. Change colours only
+  after re-running the dataviz palette validator.
+- Charts (Recharts) must keep a table view and a legend for two or more series.
+  Recharts ignores most `className` props, so style it through its own
+  `.recharts-*` classes in `styles.css`.
+- React Router is pinned to v7: v8 needs Node ≥ 22.22.

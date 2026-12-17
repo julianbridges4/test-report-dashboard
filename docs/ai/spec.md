@@ -315,17 +315,58 @@ route reads it from the stream. The document doesn't list itself.
 
 ## 5. UI routes
 
+Implemented in `packages/web/src/pages/`. All filter and paging state lives in
+the URL, so reloading a page or sharing its link keeps the view.
+
 | Route | Page | Contents |
 |---|---|---|
-| `/` | Run history | Pass/fail trend chart (stacked bars per run, last 30). Table: label/id, uploaded at, totals, pass-rate badge, duration. Pagination. Empty state links to Upload. |
-| `/upload` | Upload | Drag and drop or file picker (multiple `.xml`), optional label, submit. Per-file errors shown inline. On success, navigates to `/runs/:id`. |
-| `/runs/:id` | Run detail | Summary tiles (total/passed/failed/errors/skipped/duration), status donut, a "Failures" section listing failed/error tests first, a suites table, raw XML download links. |
-| `/runs/:id/tests` | Test explorer | Filter by status (chips), suite (select) and name search, all synced to the URL query. Rows expand to show the failure message and stack trace. Each test links to its history. |
-| `/tests/history?testKey=` | Test history | Name/classname, stats (pass rate, runs seen, last failure, flaky badge), status strip (one cell per run, oldest→newest), duration line chart, entry table linking back to each run. |
+| `/` (`?page=`) | Run history | "Failing tests in the last N runs" chart (failed and errors stacked per run, last 30, oldest → newest; click a column to open its run). Table: run (label, or upload time), uploaded at, total/passed/failed/errors/skipped, pass rate, duration; 20 per page. Empty state "No runs yet" links to Upload. |
+| `/upload` | Upload | Drop zone or file picker (multiple files), list of selected files with Remove, optional label (max 200), Upload button (disabled until a file is chosen). An error about one file is shown under that file; other errors are shown above the button. On success, navigates to `/runs/:id`. |
+| `/runs/:runId` | Run detail | Stat tiles (total, passed, failed, errors, skipped, pass rate, duration), a segmented bar of the status counts, "Failures" (errors then failures, up to 50, each linked to its history) or "All tests passed", suites table (each suite opens the explorer filtered to it), raw report download links. Unknown run: "Run not found". |
+| `/runs/:runId/tests` (`?status=&suite=&q=&page=`) | Test explorer | Status chips (toggle, with counts), suite select, debounced name search. Paginated table, 50 per page: status, name, suite, duration, "History" link. A test with failure details expands (button on its name) to show the message, type and stack trace. |
+| `/tests/history?testKey=` | Test history | Name, classname, "Flaky" badge; tiles for pass rate, runs seen, last failure (link) and stability. A status strip has one linked cell per run, oldest → newest. Then a duration line chart and a table of every entry, newest first, linking back to each run. |
 
-Global layout: top nav with "Runs" and "Upload". Breadcrumbs on detail pages.
-Status colours are consistent everywhere, and status is never shown by colour
-alone (icon + text label).
+Global layout: top nav with "Runs" and "Upload", a skip link, and breadcrumbs on
+detail pages. Responses keep the previous view, dimmed, while a page reloads.
+
+### Visual design (charts and status colours)
+
+Charts follow the dataviz skill's rules:
+- Thin columns (≤ 24px) with a 4px rounded data-end, and a 2px surface gap
+  between stacked parts.
+- 2px lines with ringed dots.
+- Hairline grid and axes.
+- A legend whenever there are two or more series.
+- A hover tooltip on every chart.
+- A table view for every chart (the trend chart has "Show the chart as a
+  table"; the history page's table lists every duration and status).
+
+**The trend chart shows failing tests, not every status.** A first version
+stacked all four statuses. In a real run, passed counts were so much larger that
+failures showed up as 2px slivers. Totals and pass rate are now in the tooltip
+and the table view.
+
+**The run detail uses a segmented bar, not the donut first planned.** A donut is
+a poor way to compare close values. The bar prints counts, not percentages,
+because a share of all tests would clash with the pass rate, which leaves
+skipped tests out.
+
+**Status colours** were checked with the skill's palette validator over all
+pairs, in light and dark mode. The usual green/red status pair failed
+colour-blind separation (ΔE 4.0 for deuteranopia), so these steps are used:
+
+| Status | Light | Dark | Icon |
+|---|---|---|---|
+| passed | `#008a17` | `#008a17` | ✓ |
+| failed | `#ec4647` | `#eb6263` | ✕ |
+| error | `#6a4ce2` | `#9887ef` | ! |
+| skipped (neutral) | `#8a8a8a` | `#9c9c9c` | – |
+
+Passed, failed and error pass every check in both modes: worst colour-blind
+ΔE 8.3 in light and 8.2 in dark, and all three reach 3:1 contrast against the
+surface. A status is still never shown by colour alone: every badge, chip,
+strip cell and legend pairs it with an icon and a text label. Dark mode has its
+own selected steps (`prefers-color-scheme`).
 
 ## 6. Acceptance mapping
 
