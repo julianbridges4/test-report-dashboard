@@ -74,7 +74,7 @@ features/
                      hooks.ts (empty DB per scenario, browser per @ui scenario), ui.ts (role-based locators)
   fixtures/          sample JUnit XML files used by scenarios (listed in spec section 7)
 cucumber.mjs         Cucumber config (support code, report to reports/cucumber-report.html)
-docs/ai/             spec.md and other AI context
+docs/ai/             spec.md (source of truth) and README.md (how the app was built with AI)
 docs/screenshots/    PNGs used by README.md (captured from the app with sample runs)
 .github/workflows/   ci.yml: three parallel jobs on push to main and on PRs: checks (db:check,
                      typecheck, lint, npm test, build), features (test:features; report uploaded)

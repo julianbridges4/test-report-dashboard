@@ -21,6 +21,28 @@ The repo is an npm workspaces monorepo with three packages:
 | `@trd/server` | Fastify REST API: upload, run history, run detail, test explorer queries, raw XML download, test history, health and the OpenAPI document. |
 | `@trd/web` | React + Vite single-page app: run history, upload, run detail, test explorer, test history. |
 
+## Tech stack and why
+
+The guiding constraints: a reviewer must be able to run it with one command,
+the API contract must be shared and documented without extra effort, and an AI
+coding agent must get fast, strict feedback when it gets something wrong.
+
+| Choice | Why | Trade-off accepted |
+|---|---|---|
+| **TypeScript everywhere** (Node 22, strict mode) | One language for frontend, backend and tests, so request and response types live once in `@trd/shared` and both sides are checked against them. Strict types catch an agent's mistakes at compile time rather than in a demo. | A build step, and some type plumbing for Prisma and Fastify schemas. |
+| **npm workspaces** | Enough to share types between three packages. Nx or Turborepo would add a tool to learn for no gain at this size. | No build caching between packages. |
+| **Fastify** (not Express) | Routes declare JSON schemas that validate requests, serialize responses *and* generate the OpenAPI document through `@fastify/swagger`, so the API docs can't drift from the code. `app.inject()` tests the whole app without opening a port. Streaming multipart uploads with per-file size limits are built in. | A smaller ecosystem than Express, and schemas are verbose. |
+| **fast-xml-parser** | Pure JavaScript (no native build), fast, with a validator that reports line numbers. It does not expand nested entities, which defuses "billion laughs" files. | Its error messages need rewriting in places (see the unclosed-tag case in spec section 2). |
+| **SQLite** (not Postgres) | No database server to install or start: the data is one file, which makes local setup, tests (a fresh file per test) and the demo trivial. The tool is single-user. | One writer at a time. Many concurrent uploads, or several API instances, would need Postgres. |
+| **Prisma 7** | A typed client generated from the schema, and committed migrations that CI checks against the schema (`npm run db:check`). Moving to Postgres is mostly a provider change. | Prisma can't express every query: the test explorer's severity sort uses raw SQL (bound parameters only). `createMany` is slow for very large reports. |
+| **React + Vite** | The most familiar UI stack, with a fast dev server that proxies `/api`. It builds to static files that nginx serves. The app is an internal dashboard with no SEO needs, so server rendering (Next.js) would add complexity for nothing. | Client-side rendering only. |
+| **React Router v7** | Filters, search and paging live in the URL, so every view can be reloaded and shared. | Pinned to v7: v8 needs a newer Node 22 release. |
+| **Recharts** | Charts as React components (SVG), with legends and tooltips built in, enough for the column and line charts this needs. | It is the largest dependency (382 kB), so the pages that use it are lazy-loaded. |
+| **Plain CSS with design tokens** | Full control over light and dark mode and the checked status colours, with no framework to learn. | More hand-written CSS than a component library would need. |
+| **Vitest + React Testing Library** | Shares Vite's config and runs fast. Testing Library queries by role and label, so tests also check accessible names. | jsdom is not a real browser, which is why the feature tests exist. |
+| **Cucumber (Gherkin) + Playwright** | Gherkin scenarios are readable acceptance criteria: they were written before the code and told the coding agent what "done" means. Playwright drives real Chromium against the production build. | Slower than unit tests, and step definitions are extra code. |
+| **Docker Compose + GitHub Actions** | `docker compose up --build` runs everything with nothing but Docker installed. CI runs the same npm scripts as a developer. | The first Docker build takes several minutes. |
+
 ## Server
 
 ### Layers
