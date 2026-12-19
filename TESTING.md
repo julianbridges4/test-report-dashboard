@@ -73,8 +73,11 @@ Component tests run in jsdom with React Testing Library.
 - **Page tests** (`pages/*.test.tsx`, `App.test.tsx`) render the **whole app**
   at a URL with `await renderApp(url)` (`src/test/render.tsx`), so routing,
   layout and URL state are tested together with the page. Pages are
-  lazy-loaded, so `renderApp` imports them all up front and resolves once the
-  route's page has replaced the "Loading page…" fallback. A test that clicks
+  lazy-loaded. `render.tsx` imports them all in a `beforeAll` hook with a
+  60 s timeout, because that first import is slow in jsdom and counted
+  against the first test's 5 s limit when the test itself awaited it.
+  `renderApp` resolves once the route's page has replaced the
+  "Loading page…" fallback. A test that clicks
   through to another page waits for the URL with `waitFor`. They mock the API
   module, not `fetch`:
   `vi.mock('../api/client', ...)`, keeping the real `ApiRequestError`, with
