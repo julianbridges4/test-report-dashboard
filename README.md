@@ -103,8 +103,12 @@ link to the run that first had it.
 
 Every page is built on a REST API under `/api`, documented by an OpenAPI 3.1
 document at `/api/openapi.json`. To browse it and try requests in the
-browser, open the Swagger UI at `/api/docs`. Examples against the Docker stack (with
-`npm run dev`, use `http://localhost:3000` instead):
+browser, open the Swagger UI at `/api/docs`:
+
+![Swagger UI at /api/docs with GET /api/runs run through "Try it out", showing the request and the JSON response](docs/screenshots/api-docs.png)
+
+Or use curl. These examples use the Docker stack (with `npm run dev`, use
+`http://localhost:3000` instead):
 
 ```sh
 # Upload two files as one run (PowerShell: write curl.exe, not curl)
