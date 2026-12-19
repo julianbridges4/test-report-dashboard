@@ -122,6 +122,11 @@ Feature: Results API
     Then the response status is 200
     And the response JSON field "status" is "ok"
 
+  Scenario: Interactive API docs are published
+    When I GET "/api/docs"
+    Then the response status is 200
+    And the response content type is "text/html"
+
   Scenario: OpenAPI document is published
     When I GET "/api/openapi.json"
     Then the response status is 200

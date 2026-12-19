@@ -53,3 +53,24 @@ describe('GET /api/openapi.json', () => {
     expect(Object.keys(doc.paths['/api/runs/{runId}']?.get?.responses ?? {})).toEqual(expect.arrayContaining(['200', '4XX']));
   });
 });
+
+describe('GET /api/docs', () => {
+  it('serves the Swagger UI page', async () => {
+    const res = await t.app.inject({ method: 'GET', url: '/api/docs' });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^text\/html/);
+    expect(res.body).toContain('swagger-ui');
+  });
+
+  it('serves the UI scripts the page loads', async () => {
+    const res = await t.app.inject({ method: 'GET', url: '/api/docs/static/swagger-initializer.js' });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toMatch(/javascript/);
+  });
+
+  it('shows the same document as /api/openapi.json', async () => {
+    const res = await t.app.inject({ method: 'GET', url: '/api/docs/json' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(doc);
+  });
+});

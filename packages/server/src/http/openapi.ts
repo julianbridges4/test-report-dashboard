@@ -1,13 +1,17 @@
 import swagger, { type FastifyDynamicSwaggerOptions } from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
 import type { FastifyInstance } from 'fastify';
 import { DEFAULT_MAX_FILES } from './limits.js';
 import { MAX_LABEL_LENGTH } from '../runs/prepare.js';
 
 export const OPENAPI_PATH = '/api/openapi.json';
+export const DOCS_PATH = '/api/docs';
 
 /**
- * Registers @fastify/swagger (must run before the routes) and serves the
- * generated OpenAPI 3.1 document at /api/openapi.json.
+ * Registers @fastify/swagger (must run before the routes), serves the
+ * generated OpenAPI 3.1 document at /api/openapi.json, and serves an
+ * interactive Swagger UI for it at /api/docs. The UI's own routes are hidden
+ * from the document.
  */
 export async function registerOpenApi(app: FastifyInstance): Promise<void> {
   const transform: FastifyDynamicSwaggerOptions['transform'] = ({ schema, url, route }) => {
@@ -52,4 +56,6 @@ export async function registerOpenApi(app: FastifyInstance): Promise<void> {
   });
 
   app.get(OPENAPI_PATH, { schema: { hide: true } }, async () => app.swagger());
+
+  await app.register(swaggerUi, { routePrefix: DOCS_PATH });
 }

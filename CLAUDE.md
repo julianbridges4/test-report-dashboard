@@ -25,7 +25,7 @@ other artifacts.
 |---|---|
 | Runtime | Node 22, TypeScript (strict, ESM) |
 | Monorepo | npm workspaces: `packages/shared`, `packages/server`, `packages/web` |
-| Backend | Fastify, `@fastify/multipart` (uploads), `@fastify/swagger` (OpenAPI) |
+| Backend | Fastify, `@fastify/multipart` (uploads), `@fastify/swagger` (OpenAPI), `@fastify/swagger-ui` (API docs page) |
 | XML parsing | `fast-xml-parser` |
 | Persistence | Prisma + SQLite |
 | Frontend | React + Vite, React Router, Recharts |
@@ -51,7 +51,7 @@ packages/
     src/runs/        run logic: prepare.ts (pure: validate+parse+combine files),
                      repository.ts (writes), read.ts (queries), summary.ts (DTO mapping)
     src/tests/       test history: history.ts (query), stats.ts (pure: pass rate, flaky)
-    src/http/        error handler, JSON schemas, OpenAPI (/api/openapi.json), limits
+    src/http/        error handler, JSON schemas, OpenAPI (/api/openapi.json, Swagger UI at /api/docs), limits
     src/errors.ts    AppError(statusCode, code, message): throw it for API errors
     src/junit/       pure JUnit parser: string -> ParsedReport (no DB/HTTP)
     src/db/          createDb() Prisma client factory + repository functions

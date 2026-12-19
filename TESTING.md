@@ -56,7 +56,7 @@ temp directory. The development database is never touched.
 | `routes/runs.read.test.ts` | Run list order and paging, run detail, duplicate file flagging (earliest copy, renamed files, ties in upload time), test case filters (status, suite, search with literal `%` and `_`), severity ordering, raw report list and byte-for-byte download with `Content-Disposition`, and 404s. |
 | `routes/tests.test.ts` | `GET /api/tests/history`: newest first, pass rate, last failure and flaky flag, runs without the test left out, `limit` applied to entries but not stats, 404. |
 | `app.test.ts` | Health check and the error shape for unknown routes. |
-| `http/openapi.test.ts` | The OpenAPI document lists every route. A new route must be added here. |
+| `http/openapi.test.ts` | The OpenAPI document lists every route (and not the Swagger UI's own routes). A new route must be added here. The Swagger UI page and its scripts are served at `/api/docs`, showing the same document. |
 | `db/schema.test.ts` | The committed migrations: a run is stored with all its rows, tests are found across runs by `testKey`, and deleting a run with results is refused (append-only history). |
 
 Tests that depend on order pin `createdAt` with `seedRun(..., { createdAt })`
@@ -154,8 +154,10 @@ the stack and checks it from outside, the way a user reaches it:
 1. `GET /api/health` answers `{"status":"ok"}` through nginx.
 2. `GET /` serves the web app, and `GET /runs` (a client-side route) serves the
    same `index.html`.
-3. `POST /api/runs` with `all_passing.xml` stores a run with 5 passed tests.
-4. After `docker compose restart`, that run is still listed, so the data volume
+3. `GET /api/docs` serves the Swagger UI, not the web app, and its scripts
+   under `/api/docs/static/` load, so nginx forwards them to the API.
+4. `POST /api/runs` with `all_passing.xml` stores a run with 5 passed tests.
+5. After `docker compose restart`, that run is still listed, so the data volume
    works.
 
 It runs as its own Compose project (`trd-smoke`) on port 8089 (`SMOKE_PORT` to

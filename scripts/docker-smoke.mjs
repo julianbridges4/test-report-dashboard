@@ -1,6 +1,7 @@
 // Builds the Docker images, starts the stack and checks that it works:
-// health, the SPA and a deep link through nginx, an upload through /api, and
-// that the run survives a restart (the data volume). Always tears down after.
+// health, the SPA and a deep link through nginx, the API docs page, an upload
+// through /api, and that the run survives a restart (the data volume). Always
+// tears down after.
 //
 // Uses its own Compose project ("trd-smoke") and port, so it never touches the
 // stack or data from a normal `docker compose up`.
@@ -59,6 +60,12 @@ try {
   check(home.includes('<div id="root"'), 'GET / serves the web app');
   const deep = await (await waitFor('/runs')).text();
   check(deep === home, 'GET /runs (a client-side route) serves the same index.html');
+
+  // Proxied by nginx to the API, not caught by the SPA fallback.
+  const docs = await (await waitFor('/api/docs')).text();
+  check(docs.includes('swagger-ui') && docs !== home, 'GET /api/docs serves the Swagger UI');
+  const docsJs = await waitFor('/api/docs/static/swagger-initializer.js');
+  check(/javascript/.test(docsJs.headers.get('content-type') ?? ''), 'GET /api/docs/static/* serves the UI scripts');
 
   const form = new FormData();
   form.append('label', 'docker smoke');

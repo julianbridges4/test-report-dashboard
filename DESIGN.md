@@ -18,7 +18,7 @@ The repo is an npm workspaces monorepo with three packages:
 | Package | Role |
 |---|---|
 | `@trd/shared` | API DTO types, the `TestStatus` union and the `testKey()` helper. No runtime dependencies. Server and web both import it, so an API type is defined exactly once. |
-| `@trd/server` | Fastify REST API: upload, run history, run detail, test explorer queries, raw XML download, test history, health and the OpenAPI document. |
+| `@trd/server` | Fastify REST API: upload, run history, run detail, test explorer queries, raw XML download, test history, health, the OpenAPI document and its Swagger UI. |
 | `@trd/web` | React + Vite single-page app: run history, upload, run detail, test explorer, test history. |
 
 ## Tech stack and why
@@ -147,6 +147,8 @@ or a fix. Two or more switches in a short window is the usual sign of a flaky te
   them, and `@fastify/swagger` turns the same schemas into the OpenAPI 3.1
   document at `/api/openapi.json`. Validation and documentation can't drift
   apart, and `openapi.test.ts` checks that every route is listed.
+  `@fastify/swagger-ui` serves that document as an interactive page at
+  `/api/docs`, so the API can be explored and tried without other tools.
 - Every error has one shape, `{ "error": { "code", "message" } }`, produced by
   throwing `AppError(statusCode, code, message)`. The client can branch on
   `code` and show `message` to the user.

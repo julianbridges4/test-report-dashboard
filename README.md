@@ -52,7 +52,8 @@ docker compose up --build
 ```
 
 Then open <http://localhost:8080>. The REST API is served from the same port
-under `/api`, and its OpenAPI document is at
+under `/api`. Interactive API docs (Swagger UI) are at
+<http://localhost:8080/api/docs>, and the OpenAPI document is at
 <http://localhost:8080/api/openapi.json>. To use another port, set `WEB_PORT`
 (for example `WEB_PORT=9000 docker compose up --build`).
 
@@ -101,7 +102,8 @@ link to the run that first had it.
 ### The API
 
 Every page is built on a REST API under `/api`, documented by an OpenAPI 3.1
-document at `/api/openapi.json`. Examples against the Docker stack (with
+document at `/api/openapi.json`. To browse it and try requests in the
+browser, open the Swagger UI at `/api/docs`. Examples against the Docker stack (with
 `npm run dev`, use `http://localhost:3000` instead):
 
 ```sh
