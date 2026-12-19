@@ -137,9 +137,9 @@ npm run build   # production build of shared, server and web
 ## Test
 
 ```sh
-npm test                        # 245 unit, route and component tests (Vitest)
+npm test                        # 248 unit, route and component tests (Vitest)
 npx playwright install chromium # once per machine, for the feature tests
-npm run test:features           # 53 Gherkin scenarios against the real API and built app
+npm run test:features           # 54 Gherkin scenarios against the real API and built app
 npm run docker:smoke            # builds the Docker images and checks the running stack
 npm run typecheck               # TypeScript, strict, every workspace
 npm run lint                    # ESLint
